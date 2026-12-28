@@ -129,7 +129,11 @@ test('loopback inspector serves static UI and captures only explicit authenticat
   const capture=async()=>{count++;await new Promise(r=>release=r);return {source:'adb',...pngDimensions(png),png:png.toString('base64'),nodes:parseHierarchy(xml),capturedAt:new Date().toISOString()};};
   const inspector=new InspectorServer(capture);t.after(()=>inspector.close());
   const url=await inspector.url();assert.match(url,/^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9-]+\/$/);
-  const page=await fetch(url);assert.equal(page.status,200);assert.match(await page.text(),/Mobile Element Inspector/);
+  const page=await fetch(url);assert.equal(page.status,200);
+  const html=await page.text();assert.match(html,/Mobile Element Inspector/);
+  const author=require('../package.json').author;
+  assert.equal(author,'Petros Plakogiannis');
+  assert.match(html,/<footer>[\s\S]*Created by <strong>Petros Plakogiannis<\/strong>[\s\S]*<\/footer>/);
   assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
   const script=await(await fetch(url+'app.js')).text();assert.doesNotThrow(()=>new vm.Script(script));
   assert.match(await(await fetch(url+'style.css')).text(),/grid-template-columns/);

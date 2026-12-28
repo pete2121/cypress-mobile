@@ -6,6 +6,8 @@
 
 Native Android UI automation with a managed Android Emulator, Appium and the Cypress test runner.
 
+Created by **Petros Plakogiannis**.
+
 ![Version](https://img.shields.io/badge/version-0.5.0-16a085?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-14%20%2F%20API%2034-3DDC84?style=flat-square)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933?style=flat-square)
@@ -18,7 +20,9 @@ Native Android UI automation with a managed Android Emulator, Appium and the Cyp
 
 </div>
 
-[![Cypress Mobile Element Inspector showing a native login screen, selected password field, UI hierarchy and generated Cypress locator](docs/screenshots/element-inspector.webp)](docs/screenshots/element-inspector.webp)
+[![Cypress test runner executing native Android login tests alongside the Windows Android emulator](docs/screenshots/cypress-android-runner.webp)](docs/screenshots/cypress-android-runner.webp)
+
+*Native Android test execution in Cypress on Windows, with the live emulator alongside the test runner.*
 
 > Cypress Mobile is an independent, experimental open-source bridge. It does not modify Cypress or pretend that native Android elements are browser DOM elements. Cypress executes and reports the tests; Appium drives the real Android UI.
 
@@ -123,10 +127,6 @@ npx cypress-mobile run
 
 The demo tests cover successful and invalid login. A standalone mobile configuration and support file are generated automatically, without overwriting existing project files.
 
-[![Cypress test runner executing native Android login tests alongside the Windows Android emulator](docs/screenshots/cypress-android-runner.webp)](docs/screenshots/cypress-android-runner.webp)
-
-*The interactive Windows workflow: Cypress on the left, live Android Emulator on the right. Tests run through Appium while you can interact with the real device window between tests.*
-
 For an optional read-only step snapshot inside the Cypress AUT pane on Windows, use `npx cypress-mobile open --embedded`. This is not a live stream or an interactive device control. Stop a running stack first if you need to change its window mode. On Linux, headless Cypress runs inside the runner container, and the emulator can be viewed through [noVNC on localhost:6080](http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale). Linux interactive Cypress `open` requires a local compatible Cypress binary.
 
 ### 4. Stop the environment
@@ -188,6 +188,10 @@ The generated spec is a starting point for your own tests, not automatically gen
 > Use trusted, compatible standalone `.apk` files up to 512 MiB. AABs and split APK sets are not supported. An active Appium session blocks installation to avoid interfering with tests. Keep private APKs and generated data out of public repositories.
 
 ## Mobile Element Inspector
+
+[![Cypress Mobile Element Inspector showing a native login screen, selected password field, UI hierarchy and generated Cypress locator](docs/screenshots/element-inspector.webp)](docs/screenshots/element-inspector.webp)
+
+*Inspect a native Android screen, select elements in the hierarchy and generate Cypress commands.*
 
 ```bash
 npx cypress-mobile inspect

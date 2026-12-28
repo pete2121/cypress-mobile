@@ -30,3 +30,9 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(290px,1.05fr)
 .apk-message.loading{color:#f2cc89}
 @media(max-width:980px){.apk-metadata{grid-template-columns:1fr 1fr}.apk-config-info{width:100%}.apk-config{align-items:flex-start}}
 @media(max-width:650px){.top-actions{flex-wrap:wrap;justify-content:flex-start}.top-actions .connection{flex:1}.apk-metadata{grid-template-columns:1fr}.apk-actions{width:100%}.apk-actions button{flex:1;white-space:normal}}
+
+/* Discreet creator credit; keep the footer responsive. */
+footer{align-items:center;flex-wrap:wrap}
+.footer-credit{font-size:11px;white-space:nowrap;color:var(--muted)}
+.footer-credit strong{font-weight:600;color:var(--accent)}
+@media(max-width:650px){footer{align-items:flex-start;gap:4px}}
