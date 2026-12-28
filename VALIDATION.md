@@ -14,6 +14,10 @@ The user confirmed v0.4.0 native demo tests after manually dismissing an intermi
 - HTTP mutation routes are same-origin, loopback/token-path scoped. APK selection is in-memory; files stay in the local project.
 - Standalone APKs only, 512 MiB upload cap, first detected launcher when multiple are available.
 
+## User-observed Windows APK workflow (v0.5.0)
+
+The project user reported that the new workflow appeared to work and supplied real screenshots of APK installation progress, detected package/activity/version, confirmed activity launch, native hierarchy selection and generated locator code. This is evidence of a successful install/launch and inspect session on the user’s Windows PC, not an independently repeated integration test or proof of a complete generated-config test run. The public README APK screenshots were edited to anonymize the original application; they are illustrative, not raw diagnostic evidence. The automated test count below remains from the original v0.5.0 build.
+
 ## Retained v0.4.0 behavior
 
 - Managed fresh Windows open defaults to the interactive native emulator; optional open --embedded retains the step viewer. Fresh run defaults headless. Existing running stack is reused, with a window-mode notice; reset environment overrides and use down before changing modes.
@@ -40,4 +44,4 @@ The user confirmed v0.4.0 native demo tests after manually dismissing an intermi
 | Real v0.5.0 Windows emulator / APK installation / generated Cypress launch | NOT RUN |
 | Linux Docker build, KVM probe and emulator boot | NOT RUN |
 
-No Windows host or real Android emulator is available in this workspace. The Chromium launcher references a missing executable, so browser-rendered visual QA could not run. The new APK workflow must be verified with the actual Windows host and a trusted standalone APK. Locators are suggestions; they may vary with native hierarchy and app state. The first verification should close Cypress, run up and inspect, load a trusted APK, check detected metadata, install and launch, inspect an element, generate the config, and run the generated launch spec using the copied command. Then re-run the original demo to confirm its configuration was preserved. Try the active-session path only when Cypress is paused, not while actions execute. No public npm or Docker publication has occurred.
+No Windows host or real Android emulator is available in this workspace. The Chromium launcher references a missing executable, so browser-rendered visual QA could not run. The new APK workflow has user-observed installation and inspection evidence, but must still be verified end to end on a real Windows host with a trusted standalone APK. Locators are suggestions; they may vary with native hierarchy and app state. The first verification should close Cypress, run up and inspect, load a trusted APK, check detected metadata, install and launch, inspect an element, generate the config, and run the generated launch spec using the copied command. Then re-run the original demo to confirm its configuration was preserved. Try the active-session path only when Cypress is paused, not while actions execute. No public npm or Docker publication has occurred.
