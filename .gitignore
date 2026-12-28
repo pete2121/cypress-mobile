@@ -1,0 +1,6 @@
+node_modules/
+*.tgz
+.cypress-mobile/
+mobile-artifacts/
+cypress/screenshots/
+cypress/videos/

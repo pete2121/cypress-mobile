@@ -1,0 +1,12 @@
+import { defineConfig } from 'cypress';
+import { defineMobileConfig, registerMobileTasks } from 'cypress-mobile';
+import { installMobileCommands, MobileElement } from 'cypress-mobile/support';
+const settings = defineMobileConfig({ app: { path: 'apps/a.apk', package: 'com.example', activity: '.Main' } });
+export default defineConfig({e2e:{setupNodeEvents(on, config) { return registerMobileTasks(on, config, settings); }}});
+installMobileCommands();
+const item: MobileElement = cy.mobile.get('~login', {timeout: 2000});
+item.should('be.enabled').tap().type('hello').should('have.text','hello');
+item.text().then(value => {const result: string = value; return result;});
+cy.mobile.swipe('up');
+cy.mobileTap('~button');
+cy.mobileAssert('~button', 'exist');

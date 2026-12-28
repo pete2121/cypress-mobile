@@ -1,0 +1,40 @@
+services:
+  android:
+    platform: linux/amd64
+    image: ${MOBILE_ANDROID_IMAGE:-cypress-mobile/android:0.2.0}
+    build:
+      context: ./android
+      args:
+        ACCEPT_ANDROID_LICENSES: "${MOBILE_ACCEPT_ANDROID_LICENSES:-0}"
+    init: true
+    devices:
+      - /dev/kvm:/dev/kvm
+    group_add:
+      - "${MOBILE_KVM_GID:-0}"
+    shm_size: 2gb
+    ports:
+      - "127.0.0.1:${MOBILE_APPIUM_PORT:-4723}:4723"
+      - "127.0.0.1:${MOBILE_VNC_PORT:-6080}:6080"
+    volumes:
+      - "${MOBILE_PROJECT_DIR:?Set by cypress-mobile CLI}:/work:ro"
+    healthcheck:
+      test: ["CMD", "/opt/cypress-mobile/healthcheck.sh"]
+      interval: 10s
+      timeout: 10s
+      retries: 48
+      start_period: 90s
+    stop_grace_period: 30s
+
+  runner:
+    platform: linux/amd64
+    image: cypress/included:cypress-15.1.0-node-22.19.0-chrome-139.0.7258.154-1-ff-142.0.1-edge-139.0.3405.125-1
+    profiles: ["runner"]
+    init: true
+    working_dir: /work
+    entrypoint: ["cypress"]
+    environment:
+      CYPRESS_MOBILE_DOCKER: "1"
+      CYPRESS_MOBILE_URL: "http://android:4723"
+    volumes:
+      - "${MOBILE_PROJECT_DIR:?Set by cypress-mobile CLI}:/work"
+    shm_size: 2gb

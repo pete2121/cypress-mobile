@@ -1,0 +1,106 @@
+name: Cypress Mobile validation
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      linux_smoke:
+        description: Run on authorized self-hosted Linux KVM runner (accept Android SDK terms)
+        type: boolean
+        default: false
+      windows_smoke:
+        description: Run on authorized self-hosted Windows WHPX runner (accept Android SDK terms)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  unit:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm pack
+  android-linux:
+    if: github.event_name == 'workflow_dispatch' && inputs.linux_smoke
+    runs-on: [self-hosted, linux, x64, kvm]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm pack
+      - name: Install package into an isolated consumer project
+        run: |
+          mkdir -p smoke-project
+          cd smoke-project
+          npm init -y
+          npm install -D ../cypress-mobile-0.5.0.tgz --ignore-scripts
+      - name: Run actual demo APK tests
+        working-directory: smoke-project
+        run: npx --no-install cypress-mobile run --accept-android-licenses
+      - name: Collect logs before shutdown
+        if: always()
+        working-directory: smoke-project
+        run: npx --no-install cypress-mobile logs --no-follow > android-container.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-android-smoke
+          path: |
+            smoke-project/mobile-artifacts/
+            smoke-project/android-container.log
+      - name: Shutdown
+        if: always()
+        working-directory: smoke-project
+        run: npx --no-install cypress-mobile down
+  android-windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.windows_smoke
+    runs-on: [self-hosted, windows, x64, whpx]
+    timeout-minutes: 90
+    env:
+      MOBILE_HEADLESS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm pack
+      - name: Install package into an isolated consumer project
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force smoke-project | Out-Null
+          cd smoke-project
+          npm init -y
+          npm install -D ../cypress-mobile-0.5.0.tgz --ignore-scripts
+      - name: Run actual demo APK tests
+        working-directory: smoke-project
+        run: npx --no-install cypress-mobile run --accept-android-licenses
+      - name: Collect logs before shutdown
+        if: always()
+        working-directory: smoke-project
+        run: npx --no-install cypress-mobile logs --no-follow > android-native.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-android-smoke
+          path: |
+            smoke-project/mobile-artifacts/
+            smoke-project/android-native.log
+            smoke-project/.cypress-mobile/native/*.log
+      - name: Shutdown
+        if: always()
+        working-directory: smoke-project
+        run: npx --no-install cypress-mobile down

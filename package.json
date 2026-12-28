@@ -1,0 +1,62 @@
+{
+  "name": "cypress-mobile",
+  "version": "0.5.0",
+  "description": "Native Android testing bridge for Cypress with managed Windows and Linux Docker backends",
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "./dist/node.js",
+  "types": "./types/node.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/node.d.ts",
+      "require": "./dist/node.js",
+      "default": "./dist/node.js"
+    },
+    "./support": {
+      "types": "./types/support.d.ts",
+      "require": "./dist/support.js",
+      "default": "./dist/support.js"
+    }
+  },
+  "bin": {
+    "cypress-mobile": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "types",
+    "templates",
+    "README.md",
+    "LICENSE",
+    "VALIDATION.md",
+    "QUICKSTART.el.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "cypress": ">=13 <16"
+  },
+  "peerDependenciesMeta": {
+    "cypress": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit false --outDir dist --rootDir src && node scripts/build.mjs",
+    "test": "npm run build && node --test test/*.test.cjs",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "typescript": "5.8.3"
+  },
+  "keywords": [
+    "cypress",
+    "android",
+    "appium",
+    "mobile",
+    "testing",
+    "docker"
+  ]
+}

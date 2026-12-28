@@ -1,0 +1,43 @@
+# Validation record — v0.5.0
+
+## Real Windows baseline (v0.2.0 and v0.3.1)
+
+The project user confirmed both native Android demo tests green on Windows x64, WHPX and 16 GB RAM with v0.2.0. v0.3.0 connected the embedded preview but exhibited screen cropping, Android Pixel Launcher ANR and Appium assertion timeout; the cause was not conclusively isolated. v0.3.1 replaced repeated ADB captures with bounded step snapshots, and the user confirmed both green native demo tests and correctly sized embedded preview. The screenshot also showed repeated metadata fetch log entries. These are user-observed results, not tests performed in this workspace.
+
+The user confirmed v0.4.0 native demo tests after manually dismissing an intermittent Pixel Launcher ANR, and shared a working screenshot of the inspector generating a password accessibility locator. The ANR root cause is not resolved.
+
+## Changes in v0.5.0
+
+- Local browser file picker and bounded streaming APK upload, hash-addressed storage, AAPT2 manifest detection, explicit install and launch on the managed emulator.
+- Session checks prevent taking over an already active Appium session. Recheck before launch, without interrupting tests or clearing app data.
+- Separate, non-overwriting Cypress config/support/starter spec generation and copied launch command.
+- HTTP mutation routes are same-origin, loopback/token-path scoped. APK selection is in-memory; files stay in the local project.
+- Standalone APKs only, 512 MiB upload cap, first detected launcher when multiple are available.
+
+## Retained v0.4.0 behavior
+
+- Managed fresh Windows open defaults to the interactive native emulator; optional open --embedded retains the step viewer. Fresh run defaults headless. Existing running stack is reused, with a window-mode notice; reset environment overrides and use down before changing modes.
+- Preserved scoped Appium subprocess console hiding and the existing v0.2 toolchain cache, demo APK, Cypress API and Linux image.
+- Added inspect command: loopback-only browser UI, manual snapshot refresh, screen hit-testing, hierarchy search, selector candidates, generated Cypress snippets and clipboard actions.
+- Inspector reads source/screenshot from an existing managed Appium 2 session, never creates/deletes it, or uses ADB dump/screencap only when no active session is found. No automatic polling or direct manual device input through the inspector snapshot.
+- Selector selection checks uniqueness in the source snapshot, decodes XML entities and supports quote-safe XPath; positional fallback is explicitly labeled fragile. Password text is omitted from the parsed hierarchy; screenshots may still contain sensitive data.
+- Browser UI draws captured Android pixels rather than a simulated device. Screenshot and hierarchy are sequential, so inspect only while the UI is stable and tests are paused.
+
+## Local checks
+
+| Check | Result |
+|---|---|
+| Strict TypeScript compilation | PASS |
+| Local automated suite | 48 passed, 0 failed |
+| Default native Windows open / embedded opt-in / run headless | PASS (mock provider) |
+| v0.3 viewer, bridge, subprocess wrapper, and lifecycle regressions | PASS (automated) |
+| Native XML hierarchy, duplicate IDs, XPath escaping, password field handling | PASS |
+| Bounds hit-testing, generated Cypress code, browser click/parent/copy interactions | PASS (DOM/canvas fixture, not real browser) |
+| Appium existing-session read-only calls and no-session ADB fallback, cleanup and rejection cases | PASS (mock HTTP/ADB) |
+| Loopback HTTP routes, token path, cross-origin rejection and no unsolicited capture | PASS |
+| APK upload bounds, parser, file integrity, safe installation and non-overwriting config | PASS (mock AAPT2/ADB, local filesystem and HTTP) |
+| APK picker, install error and auto refresh, config and copied command | PASS (DOM/Canvas fixture) |
+| Real v0.5.0 Windows emulator / APK installation / generated Cypress launch | NOT RUN |
+| Linux Docker build, KVM probe and emulator boot | NOT RUN |
+
+No Windows host or real Android emulator is available in this workspace. The Chromium launcher references a missing executable, so browser-rendered visual QA could not run. The new APK workflow must be verified with the actual Windows host and a trusted standalone APK. Locators are suggestions; they may vary with native hierarchy and app state. The first verification should close Cypress, run up and inspect, load a trusted APK, check detected metadata, install and launch, inspect an element, generate the config, and run the generated launch spec using the copied command. Then re-run the original demo to confirm its configuration was preserved. Try the active-session path only when Cypress is paused, not while actions execute. No public npm or Docker publication has occurred.

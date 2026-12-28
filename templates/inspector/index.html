@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mobile Element Inspector · Cypress Mobile</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="mark" aria-hidden="true">cm</div><div><h1>Mobile Element Inspector</h1><p>Cypress Mobile</p></div></div>
+    <div class="top-actions"><input id="apk-file" type="file" accept=".apk,application/vnd.android.package-archive" hidden><button id="load-apk" type="button">Load APK</button><span class="connection" id="status" role="status" aria-live="polite">Ready to capture</span><button class="primary" id="refresh" type="button">Refresh screen</button></div>
+  </header>
+  <section id="apk-panel" class="apk-panel" aria-label="APK management" hidden>
+    <div class="apk-top">
+      <div class="apk-app"><div class="apk-icon" aria-hidden="true">APK</div><div class="apk-identity"><strong id="apk-name">Android application</strong><span id="apk-path" class="muted"></span></div></div>
+      <div class="apk-actions"><button type="button" id="install-apk" class="primary" disabled>Install &amp; Launch</button><button type="button" id="generate-config" disabled>Generate Cypress config</button></div>
+    </div>
+    <div id="apk-metadata" class="apk-metadata" hidden>
+      <div><span class="muted">Package</span><strong id="apk-package"></strong></div>
+      <div><span class="muted">Launch activity</span><strong id="apk-activity"></strong></div>
+      <div><span class="muted">Version</span><strong id="apk-version"></strong></div>
+    </div>
+    <div id="apk-config" class="apk-config" hidden>
+      <div class="apk-config-info"><strong id="apk-config-path"></strong><span id="apk-spec-path" class="muted"></span></div>
+      <div class="apk-command"><label class="sr-only" for="apk-run-command">Cypress launch command</label><input id="apk-run-command" readonly><button type="button" id="copy-run-command" class="small">Copy run command</button></div>
+    </div>
+    <div class="apk-message" id="apk-message" role="status" aria-live="polite">Choose a standalone APK to detect its package and activity.</div>
+  </section>
+  <main>
+    <section class="device panel" aria-labelledby="device-title">
+      <div class="panel-head"><h2 id="device-title">Device screen</h2><span id="dimensions" class="muted">Android</span></div>
+      <div class="screen" id="screen">
+        <div id="empty" class="empty"><div class="phone-symbol" aria-hidden="true"></div><strong>Inspect your Android app</strong><p>Navigate on the live emulator. Then refresh here to capture the screen and select an element.</p></div>
+        <canvas id="canvas" hidden aria-label="Android screenshot. Click an element to inspect it." tabindex="0"></canvas>
+      </div>
+      <div class="panel-foot"><span class="hint">Snapshot only · interact on the emulator</span></div>
+    </section>
+    <section class="hierarchy panel" aria-labelledby="tree-title">
+      <div class="panel-head"><h2 id="tree-title">UI hierarchy</h2><span id="count" class="muted">0 elements</span></div>
+      <div class="search-wrap"><label class="sr-only" for="search">Search elements</label><input id="search" type="search" placeholder="Search ID, text, class…" autocomplete="off"></div>
+      <div id="tree" class="tree" aria-label="Android elements"><div class="tree-empty">Refresh to load the native hierarchy.</div></div>
+      <div class="panel-foot"><span id="tree-summary" class="hint">Select from the screen or list</span></div>
+    </section>
+    <aside class="details panel" aria-labelledby="details-title">
+      <div class="panel-head"><h2 id="details-title">Selected element</h2><button id="parent" class="small" type="button" disabled>Parent</button></div>
+      <div id="selection-empty" class="tree-empty">Click an element on the device screen or an element in the hierarchy.</div>
+      <div id="selection" class="selection" hidden>
+        <div class="element-title"><h3 id="element-name"></h3><div id="element-flags" class="flags"></div></div>
+        <div class="attributes" id="attributes"></div>
+        <div class="selector-area">
+          <h3>Cypress selector</h3>
+          <label for="locator">Locator strategy</label><select id="locator"></select>
+          <p id="locator-note" class="note"></p>
+          <div class="code-row"><textarea id="selector-value" rows="2" readonly aria-label="Mobile selector"></textarea><button type="button" id="copy-selector" class="small">Copy selector</button></div>
+          <label for="action">Generate command</label>
+          <select id="action"><option value="get">Get element</option><option value="tap">Tap</option><option value="visible">Assert visible</option><option value="type">Type text</option><option value="text">Assert text</option></select>
+          <textarea id="code" rows="3" readonly aria-label="Generated Cypress code"></textarea>
+          <button type="button" id="copy-code" class="primary full">Copy Cypress code</button>
+          <div id="copy-feedback" class="hint" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <footer><span id="capture-info">Manual refresh only — pause Cypress tests before inspecting.</span><span>Selectors are suggestions from the captured native hierarchy.</span></footer>
+</body>
+</html>
