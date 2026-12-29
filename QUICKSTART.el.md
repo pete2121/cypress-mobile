@@ -1,4 +1,4 @@
-# Cypress Mobile v0.5.1 — Γρήγορη εκκίνηση
+# Cypress Mobile v0.5.2 — Γρήγορη εκκίνηση
 
 Το CLI επιλέγει μόνο του backend:
 
@@ -48,6 +48,14 @@ npx cypress-mobile inspect
 ```js
 cy.mobile.get("~login-button").tap();
 ```
+
+Από τη v0.5.2, ο Inspector χρησιμοποιεί `id=` για πλήρη Android resource IDs και ακριβές `Resource ID XPath` για μη πλήρη IDs, ώστε να μην προστίθεται αυτόματα το package name από το Appium. Για παράδειγμα:
+
+```js
+cy.mobile.get("xpath=//*[@resource-id='LoginScreen.UsernameField']").type('your text');
+```
+
+Αν είχες αντιγράψει παλιό μη πλήρες `id=` selector, άνοιξε ξανά τον Inspector και αντέγραψε τη νέα πρόταση. Τα υπάρχοντα tests σου δεν αλλάζουν αυτόματα.
 
 Ο inspector δημιουργεί προτεινόμενους selectors από το πραγματικό native hierarchy. Δεν είναι live streaming και δεν κάνει taps στη συσκευή: για πλοήγηση χρησιμοποίησε το παράθυρο του emulator. Τα snapshots ανανεώνονται μόνο χειροκίνητα, χωρίς δεύτερο Appium session ή polling. Μην κάνεις refresh όσο εκτελούνται tests. Αν έχει κλείσει η εφαρμογή στο τέλος του spec, άνοιξέ την χειροκίνητα από το Android. Με Ctrl+C στο τερματικό του inspector κλείνει μόνο ο inspector. Για να εμφανιστεί μόνο το URL, χρησιμοποίησε `inspect --no-browser`.
 

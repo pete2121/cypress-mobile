@@ -48,6 +48,43 @@ test('duplicate accessibility IDs and IDs get a composite selector or position; 
   assert.throws(()=>parseHierarchy('<hierarchy><node class="x" bad></node></hierarchy>'),/Invalid XML attributes/);
   assert.equal(xpathLiteral("a'b\"c"),"concat('a', \"'\", 'b\"c')");
 });
+test('literal resource IDs generate exact XPath while qualified IDs retain the native id strategy',()=>{
+  const sample=`<hierarchy>
+    <node class="android.widget.EditText" resource-id="LoginScreen.UsernameField"/>
+    <node class="android.widget.EditText" resource-id="LoginScreen.PasswordField" password="true"/>
+    <node class="android.widget.Button" resource-id="LoginScreen.LoginBtn" text="Login"/>
+    <node class="android.widget.TextView" resource-id="plain_id"/>
+    <node class="android.widget.Button" resource-id="com.example:id/login"/>
+    <node class="android.widget.TextView" resource-id="android:id/message"/>
+    <node class="android.widget.Button" resource-id="LoginScreen.WithDescription" content-desc="preferred"/>
+    <node class="android.widget.TextView" resource-id="com.example:id/odd-value"/>
+  </hierarchy>`;
+  const nodes=parseHierarchy(sample);
+  for(const node of [...nodes.slice(0,4),nodes[7]]){
+    const expected=`//*[@resource-id='${node.resourceId}']`;
+    assert.equal(node.candidates[0].selector,'xpath='+expected);
+    assert.equal(node.candidates[0].strategy,'Resource ID XPath');
+    assert.match(node.candidates[0].note,/without Appium package auto-prefixing/);
+    assert.deepEqual(parseSelector(node.candidates[0].selector),{using:'xpath',value:expected});
+    assert.ok(node.candidates.every(c=>!c.selector.startsWith('id=')));
+  }
+  assert.equal(nodes[4].candidates[0].selector,'id=com.example:id/login');
+  assert.equal(nodes[5].candidates[0].selector,'id=android:id/message');
+  assert.equal(nodes[6].candidates[0].selector,'~preferred');
+  assert.equal(nodes[6].candidates[1].selector,"xpath=//*[@resource-id='LoginScreen.WithDescription']");
+});
+test('literal ID XPath safely escapes quotes and never presents duplicate resource IDs as unique',()=>{
+  const nodes=parseHierarchy(`<hierarchy>
+    <node class="android.widget.TextView" resource-id="tag&apos;with&quot;quotes"/>
+    <node class="android.widget.TextView" resource-id="shared.tag" text="first"/>
+    <node class="android.widget.TextView" resource-id="shared.tag" text="second"/>
+  </hierarchy>`);
+  assert.equal(nodes[0].candidates[0].selector,`xpath=//*[@resource-id=concat('tag', "'", 'with"quotes')]`);
+  for(const node of nodes.slice(1)){
+    assert.ok(node.candidates.every(c=>c.selector!=="xpath=//*[@resource-id='shared.tag']"&&c.selector!=='id=shared.tag'));
+    assert.ok(node.candidates.some(c=>c.strategy==='Combined XPath'&&c.selector.includes("@resource-id='shared.tag'")));
+  }
+});
 test('device hit testing picks the deepest smallest visible element and valid snippets preserve escaping',()=>{
   const nodes=parseHierarchy(xml);
   assert.equal(pickNode(nodes,200,550).id,1);
@@ -174,7 +211,7 @@ test('browser inspector selects by screenshot coordinates, generates code, and r
   }
   const dom=new Map(),clipboard=[];
   const document={getElementById:id=>{if(!dom.has(id))dom.set(id,new Node());return dom.get(id);},createElement:tag=>new Node(tag),createDocumentFragment:()=>new Node('fragment')};
-  const result={source:'appium',width:1080,height:2340,png:png.toString('base64'),nodes:parseHierarchy(xml),capturedAt:new Date().toISOString()};
+  const result={source:'appium',width:1080,height:2340,png:png.toString('base64'),nodes:parseHierarchy(xml.replace('com.example:id/password','LoginScreen.PasswordField')),capturedAt:new Date().toISOString()};
   const apk={id:'selected-apk',filename:'My Test.apk',relativePath:'apps/com-example-abc.apk',bytes:4096,packageName:'com.example',activity:'com.example.MainActivity',versionName:'1.2.3',launchableActivities:['com.example.MainActivity']};
   const config={configPath:'cypress.mobile.com-example-abc.config.cjs',specPath:'cypress/e2e/mobile-apps/com-example-abc/launch.cy.js',command:'npx cypress-mobile open -- --config-file cypress.mobile.com-example-abc.config.cjs',kept:[]};
   const file={name:apk.filename,size:apk.bytes},requests=[];
@@ -211,6 +248,15 @@ test('browser inspector selects by screenshot coordinates, generates code, and r
   await dom.get('copy-code').events.click();assert.deepEqual(clipboard,['cy.mobile.get("~login-button").tap();']);
   dom.get('action').value='visible';dom.get('action').events.change();
   assert.equal(dom.get('code').value,'cy.mobile.get("~login-button").should(\'be.visible\');');
+  // The unqualified resource ID must be copyable as an exact XPath in the real UI script.
+  dom.get('canvas').events.click({clientX:120,clientY:220});
+  assert.equal(dom.get('element-name').textContent,'android.widget.EditText');
+  assert.equal(dom.get('locator').children[0].textContent,'Resource ID XPath · suggested');
+  const rawIdSelector="xpath=//*[@resource-id='LoginScreen.PasswordField']";
+  assert.equal(dom.get('selector-value').value,rawIdSelector);
+  assert.equal(dom.get('code').value,`cy.mobile.get(${JSON.stringify(rawIdSelector)}).type('your text');`);
+  await dom.get('copy-selector').events.click();assert.equal(clipboard.at(-1),rawIdSelector);
+  await dom.get('copy-code').events.click();assert.equal(clipboard.at(-1),dom.get('code').value);
   dom.get('parent').events.click();assert.equal(dom.get('element-name').textContent,'android.widget.FrameLayout');
   dom.get('load-apk').events.click();assert.equal(dom.get('apk-file').clicked,true);
   dom.get('apk-file').files=[file];await dom.get('apk-file').events.change();

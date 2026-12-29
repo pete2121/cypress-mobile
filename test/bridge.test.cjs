@@ -7,6 +7,7 @@ const os = require('node:os');
 const { AndroidBridge, registerMobileTasks } = require('../dist/node.js');
 const { parseSelector, ELEMENT_KEY } = require('../dist/protocol.js');
 const { installMobileCommands } = require('../dist/support.js');
+const { parseHierarchy } = require('../dist/inspector-selectors.js');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRysAAAAASUVORK5CYII=', 'base64');
 
 async function fakeAppium(t, options = {}) {
@@ -25,6 +26,9 @@ async function fakeAppium(t, options = {}) {
     if (/^\/session\/session-\d+$/.test(url) && req.method === 'DELETE') return answer(null);
     const route = url.replace(/^\/session\/session-\d+/,'');
     if (route === '/element') {
+      // Model UiAutomator2's package-prefix behavior for a literal hierarchy ID.
+      if (options.literalResourceId && (body.using !== 'xpath' || body.value !== `//*[@resource-id='${options.literalResourceId}']`))
+        return answer({error:'no such element',message:'literal resource ID not matched'},404);
       if (body.value === 'absent' || missing-- > 0) return answer({error:'no such element',message:'not found'},404);
       if (body.value === 'broken') return answer({error:'invalid selector',message:'bad selector'},400);
       return answer({[ELEMENT_KEY]:'element1'});
@@ -55,6 +59,20 @@ test('selector strategies map to the W3C protocol', () => {
   assert.deepEqual(parseSelector('class=android.widget.Button'), {using:'class name',value:'android.widget.Button'});
   assert.throws(() => parseSelector('#css'), /Unsupported/);
   assert.throws(() => parseSelector('~'), /Empty/);
+});
+test('inspector literal resource ID travels through the bridge as exact XPath, not an auto-prefixed id',async t=>{
+  const literalResourceId='LoginScreen.UsernameField';
+  const fake=await fakeAppium(t,{literalResourceId});
+  const bridge=new AndroidBridge({serverUrl:fake.url,timeout:1000});
+  const [node]=parseHierarchy(`<hierarchy><node class="android.widget.EditText" resource-id="${literalResourceId}"/></hierarchy>`);
+  await bridge.launchApp();
+  await assert.rejects(bridge.assert({selector:'id='+literalResourceId,assertion:'exist',timeout:120}),/Timed out/);
+  const selector=node.candidates[0].selector;
+  await bridge.assert({selector,assertion:'be.visible'});
+  await bridge.type({selector,text:'demo'});
+  assert.deepEqual(fake.calls.filter(c=>c.url.endsWith('/element')).at(-1).body,
+    {using:'xpath',value:`//*[@resource-id='${literalResourceId}']`});
+  await bridge.stop();
 });
 test('session lifecycle, capabilities, and real HTTP W3C element routes', async t => {
   const fake = await fakeAppium(t);

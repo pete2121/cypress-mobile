@@ -1,10 +1,16 @@
-# Validation record — v0.5.1
+# Validation record — v0.5.2
 
 ## Real Windows baseline (v0.2.0 and v0.3.1)
 
 The project user confirmed both native Android demo tests green on Windows x64, WHPX and 16 GB RAM with v0.2.0. v0.3.0 connected the embedded preview but exhibited screen cropping, Android Pixel Launcher ANR and Appium assertion timeout; the cause was not conclusively isolated. v0.3.1 replaced repeated ADB captures with bounded step snapshots, and the user confirmed both green native demo tests and correctly sized embedded preview. The screenshot also showed repeated metadata fetch log entries. These are user-observed results, not tests performed in this workspace.
 
 The user confirmed v0.4.0 native demo tests after manually dismissing an intermittent Pixel Launcher ANR, and shared a working screenshot of the inspector generating a password accessibility locator. The ANR root cause is not resolved.
+
+## Changes in v0.5.2 — literal resource ID hotfix
+
+The project owner reported a real Windows test failure after copying an unqualified resource ID from the Inspector. The same test worked after switching to an exact resource-ID XPath. To avoid UiAutomator2's automatic application-package prefixing, the Inspector now recommends an exact, quote-safe attribute XPath for noncanonical resource IDs. Canonical package-qualified IDs still use the native `id=` strategy; accessibility IDs keep priority. Duplicate IDs are not presented as unique. Existing tests and APK configuration are not rewritten.
+
+New regression tests check literal IDs, canonical IDs (including Android framework IDs), quote escaping, duplicates, actual browser script copy actions, and the W3C locator sent through the bridge to a mock Appium server. The project owner verified the exact-XPath workaround, then installed the v0.5.2 tarball locally on Windows, shared a screenshot showing the new Resource ID XPath suggestion in the Inspector, and reported that the application test worked. This is user-observed verification on a real Android emulator, not an independently repeated integration run in this workspace. No change to timeouts, Android setup, or session handling is included in this hotfix.
 
 ## Changes in v0.5.1
 
@@ -38,10 +44,12 @@ The project user reported that the new workflow appeared to work and supplied re
 | Check | Result |
 |---|---|
 | Strict TypeScript compilation | PASS |
-| Local automated suite | 48 passed, 0 failed |
+| Local automated suite | 51 passed, 0 failed |
 | Default native Windows open / embedded opt-in / run headless | PASS (mock provider) |
 | v0.3 viewer, bridge, subprocess wrapper, and lifecycle regressions | PASS (automated) |
 | Native XML hierarchy, duplicate IDs, XPath escaping, password field handling | PASS |
+| Literal resource ID suggestions, Inspector clipboard, mock Appium exact XPath | PASS |
+| v0.5.2 Windows Inspector and APK test replay | PASS (reported by project owner; not independently reproduced) |
 | Bounds hit-testing, generated Cypress code, browser click/parent/copy interactions | PASS (DOM/canvas fixture, not real browser) |
 | Appium existing-session read-only calls and no-session ADB fallback, cleanup and rejection cases | PASS (mock HTTP/ADB) |
 | Loopback HTTP routes, token path, cross-origin rejection and no unsolicited capture | PASS |

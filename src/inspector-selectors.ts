@@ -30,6 +30,13 @@ function xpathLiteral(s:string):string{
   if(!s.includes('"'))return '"'+s+'"';
   return 'concat('+s.split("'").map(x=>"'"+x+"'").join(', "\'", ')+')';
 }
+// Appium's UiAutomator2 id strategy auto-prefixes unqualified IDs with the
+// app package. A hierarchy may instead expose a literal, nonstandard ID (e.g.
+// a Compose testTag). Only use id= for canonical package-qualified IDs; for
+// all other IDs, target the exact resource-id attribute without auto-prefixing.
+function isQualifiedResourceId(id:string):boolean{
+  return /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*:id\/[A-Za-z0-9_]+$/.test(id);
+}
 function parseHierarchy(xml:string):InspectNode[]{
   if(typeof xml!=='string'||xml.length>MAX_XML||/<!DOCTYPE|<!ENTITY/i.test(xml))throw new Error('Unsupported or oversized Android hierarchy');
   const nodes:InspectNode[]=[];
@@ -105,7 +112,10 @@ function addCandidates(nodes:InspectNode[]):void{
     const c:Candidate[]=[], push=(selector:string,strategy:string,note:string)=>c.push({selector,strategy,note});
     const {accessibilityId:desc,resourceId:id,text,className:cls}=n;
     if(unique('desc',desc))push('~'+desc,'Accessibility ID','Unique in this snapshot; preferred for automation.');
-    if(unique('id',id))push('id='+id,'Resource ID','Unique in this snapshot; full Android resource ID.');
+    if(unique('id',id)){
+      if(isQualifiedResourceId(id))push('id='+id,'Resource ID','Unique in this snapshot; full Android resource ID.');
+      else push('xpath=//*[@resource-id='+xpathLiteral(id)+']','Resource ID XPath','Unique in this snapshot; matches the literal resource ID without Appium package auto-prefixing.');
+    }
     if(unique('text',text))push('xpath=//*[@text='+xpathLiteral(text)+']','Text XPath','Unique now; text can change or be localized.');
     const combos:[string,string,string,string,string][]=[
       ['idDesc','resource-id',id,'content-desc',desc],

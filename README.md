@@ -29,7 +29,7 @@ Install in your Node.js test project:
 npm install -D cypress-mobile
 ```
 
-[![Cypress test runner executing native Android login tests alongside the Windows Android emulator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.1/docs/screenshots/cypress-android-runner.webp)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.1/docs/screenshots/cypress-android-runner.webp)
+[![Cypress test runner executing native Android login tests alongside the Windows Android emulator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/cypress-android-runner.webp)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/cypress-android-runner.webp)
 
 *Native Android test execution in Cypress on Windows, with the live emulator alongside the test runner.*
 
@@ -75,7 +75,7 @@ This example uses the included, locally built demo application and test-only cre
 
 ## Supported environments
 
-| Environment | Backend | Status in v0.5.1 |
+| Environment | Backend | Status in v0.5.2 |
 | --- | --- | --- |
 | Windows x64 | Native Android Emulator + WHPX | Primary development and user-tested platform |
 | Linux x86_64 | Docker Compose + KVM | Implemented; real KVM/emulator boot still requires validation |
@@ -106,9 +106,9 @@ npm install -D cypress-mobile
 npx cypress-mobile doctor
 ```
 
-If you already have a Node.js or Cypress project, run only the install and doctor commands in its root. To pin this exact release, use `npm install -D cypress-mobile@0.5.1`.
+If you already have a Node.js or Cypress project, run only the install and doctor commands in its root. To pin this exact release, use `npm install -D cypress-mobile@0.5.2`.
 
-Prefer installing from a file? Download the tarball from [GitHub Releases](https://github.com/pete2121/cypress-mobile/releases) and run `npm install -D ./cypress-mobile-0.5.1.tgz`.
+Prefer installing from a file? Download the tarball from [GitHub Releases](https://github.com/pete2121/cypress-mobile/releases) and run `npm install -D ./cypress-mobile-0.5.2.tgz`.
 
 ### 2. Spin up Android
 
@@ -167,9 +167,9 @@ npx cypress-mobile inspect
 4. **Generate Cypress config** — create an isolated config, support file and starter launch/screenshot test.
 5. **Copy run command** — paste the generated command into a second project terminal to launch the new test project in Cypress.
 
-[![Mobile Element Inspector installing a loaded APK with detected package, launcher activity and version](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.1/docs/screenshots/apk-install.png)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.1/docs/screenshots/apk-install.png)
+[![Mobile Element Inspector installing a loaded APK with detected package, launcher activity and version](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/apk-install.png)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/apk-install.png)
 
-[![Mobile Element Inspector showing a loaded example APK, its selected Create account element and generated Cypress XPath code](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.1/docs/screenshots/apk-sprite.png)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.1/docs/screenshots/apk-sprite.png)
+[![Mobile Element Inspector showing a loaded example APK, its selected Create account element and generated Cypress XPath code](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/apk-sprite.png)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/apk-sprite.png)
 
 *Illustrative screenshots adapted from a real Windows APK installation and inspection session. The example app is renamed Sprite, recolored and its APK metadata anonymized for public documentation. Neither screenshot implies affiliation with the original app or any brand.*
 
@@ -200,7 +200,7 @@ The generated spec is a starting point for your own tests, not automatically gen
 
 ## Mobile Element Inspector
 
-[![Cypress Mobile Element Inspector showing a native login screen, selected password field, UI hierarchy and generated Cypress locator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.1/docs/screenshots/element-inspector.webp)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.1/docs/screenshots/element-inspector.webp)
+[![Cypress Mobile Element Inspector showing a native login screen, selected password field, UI hierarchy and generated Cypress locator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/element-inspector.webp)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/element-inspector.webp)
 
 *Inspect a native Android screen, select elements in the hierarchy and generate Cypress commands.*
 
@@ -217,7 +217,7 @@ The CLI starts a local browser-based inspector. Inspect an already running devic
 
 Navigate **on the live emulator**, then click **Refresh screen** in the Inspector to capture the current Android hierarchy and screenshot. Refresh only while tests are paused or stopped; the snapshot is read-only and not live video.
 
-[![Native Android inspector hierarchy showing the Chrome browser surface and XPath-based locator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.1/docs/screenshots/native-browser-hierarchy.webp)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.1/docs/screenshots/native-browser-hierarchy.webp)
+[![Native Android inspector hierarchy showing the Chrome browser surface and XPath-based locator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/native-browser-hierarchy.webp)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/native-browser-hierarchy.webp)
 
 *The inspector can also expose native Android views from other apps, including browser surfaces. This example does not demonstrate DOM or WebView automation.*
 
@@ -229,7 +229,16 @@ cy.mobile.get('id=com.example:id/email').type('your text');
 cy.mobile.get("xpath=//*[@text='Sign in']").should('be.visible');
 ```
 
-The inspector suggests unique locators from the captured hierarchy, preferring accessibility IDs and resource IDs when available. Text-based and positional XPath may be fragile as app state or language changes; validate candidates in your tests.
+The inspector suggests unique locators from the captured hierarchy, preferring accessibility IDs and resource IDs when available. Since v0.5.2, fully qualified Android resource IDs still use `id=`, while literal/unqualified resource IDs (including Compose-style test tags) use an exact resource-ID XPath to avoid Appium automatically adding the app package name.
+
+```js
+// Fully qualified resource ID
+cy.mobile.get('id=com.example:id/email').type('your text');
+// Literal resource ID captured from the native hierarchy
+cy.mobile.get("xpath=//*[@resource-id='LoginScreen.UsernameField']").type('your text');
+```
+
+Already copied an unqualified `id=` selector from an older Inspector? Reopen the Inspector and copy its corrected suggestion. Existing test files are not changed automatically. Text-based and positional XPath may be fragile as app state or language changes; validate candidates in your tests.
 
 Close the inspector with Ctrl+C in its terminal. The running emulator and Cypress are not shut down by this action.
 
@@ -302,7 +311,7 @@ Pass Cypress arguments after `--`:
 npx cypress-mobile run -- --spec cypress/e2e/mobile/login.cy.js
 ```
 
-For manual configuration, advanced Appium capabilities, existing Cypress integrations, backend internals and environment variables, see the [Technical Reference](https://github.com/pete2121/cypress-mobile/blob/v0.5.1/docs/REFERENCE.md).
+For manual configuration, advanced Appium capabilities, existing Cypress integrations, backend internals and environment variables, see the [Technical Reference](https://github.com/pete2121/cypress-mobile/blob/v0.5.2/docs/REFERENCE.md).
 
 ## Development
 
@@ -321,13 +330,14 @@ The repository includes GitHub Actions for automated Windows and Linux unit test
 
 | Validation | Evidence |
 | --- | --- |
-| TypeScript compilation and automated suite | 48/48 tests passed in the v0.5.1 build |
+| TypeScript compilation and automated suite | 51/51 tests passed in the v0.5.2 build |
 | Package installation and config generation | Verified locally with mock device integration |
 | Windows native demo and Inspector | Confirmed in earlier user tests |
 | v0.5.0 APK installation and inspection | User-provided Windows screenshots show successful launch and element inspection |
-| Generated spec on real hardware/emulator in v0.5.0; Linux KVM smoke | Full end-to-end verification still pending |
+| Literal resource ID selector regression | User confirmed v0.5.2 Inspector-generated literal-ID XPath selectors and the application test on a Windows Android emulator; automated regressions pass |
+| Linux KVM smoke and independently repeated generated-spec integration test | Full end-to-end verification still pending |
 
-See [Validation record](https://github.com/pete2121/cypress-mobile/blob/v0.5.1/VALIDATION.md) for the distinction between automated mocks, user-observed device results and checks still pending.
+See [Validation record](https://github.com/pete2121/cypress-mobile/blob/v0.5.2/VALIDATION.md) for the distinction between automated mocks, user-observed device results and checks still pending.
 
 ### Contributing
 
@@ -335,7 +345,7 @@ Issues, reproducible bug reports, documentation improvements and pull requests a
 
 ## Project status and limitations
 
-Cypress Mobile is currently **v0.5.1**, an early MVP, not a production-stability guarantee.
+Cypress Mobile is currently **v0.5.2**, an early MVP, not a production-stability guarantee.
 
 - Native Android automation on a managed x64 emulator; physical devices, device farms, parallel suites, iOS and macOS/ARM support are not part of this version.
 - WebView/HTML context and browser DOM automation are out of scope.
@@ -346,13 +356,13 @@ Cypress Mobile is currently **v0.5.1**, an early MVP, not a production-stability
 
 ## Documentation
 
-- [Technical Reference](https://github.com/pete2121/cypress-mobile/blob/v0.5.1/docs/REFERENCE.md) — configuration, lifecycle, selectors and backend details.
-- [Greek Quick Start](https://github.com/pete2121/cypress-mobile/blob/v0.5.1/QUICKSTART.el.md) — οδηγίες εγκατάστασης και χρήσης στα ελληνικά.
-- [Validation record](https://github.com/pete2121/cypress-mobile/blob/v0.5.1/VALIDATION.md) — automated checks and real-device validation status.
+- [Technical Reference](https://github.com/pete2121/cypress-mobile/blob/v0.5.2/docs/REFERENCE.md) — configuration, lifecycle, selectors and backend details.
+- [Greek Quick Start](https://github.com/pete2121/cypress-mobile/blob/v0.5.2/QUICKSTART.el.md) — οδηγίες εγκατάστασης και χρήσης στα ελληνικά.
+- [Validation record](https://github.com/pete2121/cypress-mobile/blob/v0.5.2/VALIDATION.md) — automated checks and real-device validation status.
 
 ## License and acknowledgments
 
-[MIT License](https://github.com/pete2121/cypress-mobile/blob/v0.5.1/LICENSE) — applies to this project's own source code. Third-party components retain their respective licenses and terms.
+[MIT License](https://github.com/pete2121/cypress-mobile/blob/v0.5.2/LICENSE) — applies to this project's own source code. Third-party components retain their respective licenses and terms.
 
 Built around the excellent [Cypress](https://www.cypress.io/), [Appium](https://appium.io/), [Android Emulator](https://developer.android.com/studio/run/emulator), [UiAutomator2](https://github.com/appium/appium-uiautomator2-driver) and [Docker](https://www.docker.com/) ecosystems.
 

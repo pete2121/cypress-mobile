@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-This reference covers the full v0.5.1 setup, managed backends, integration and lifecycle details.
+This reference covers the full v0.5.2 setup, managed backends, integration and lifecycle details.
 
 **Install → Spin up → Test native Android using Cypress.**
 
@@ -119,7 +119,7 @@ cy.mobile.get("id=com.example:id/email").type('your text');
 cy.mobile.get("xpath=//*[@text='Sign in']").should('be.visible');
 ```
 
-The inspector recommends accessibility ID, resource ID, text XPath, combined attributes, or class name when unique within the captured hierarchy. Positional XPath is a last-resort fallback and can become unstable as the UI changes. Generated selectors are candidates, not a guarantee of matching in every application state. The live device window remains the place for manual taps and text input.
+The inspector recommends accessibility ID, resource ID, text XPath, combined attributes, or class name when unique within the captured hierarchy. In v0.5.2, the `id=` recommendation is limited to canonical package-qualified IDs (for example `com.example:id/email` or `android:id/message`). Literal resource IDs such as `LoginScreen.UsernameField` instead receive `xpath=//*[@resource-id='LoginScreen.UsernameField']` (labeled Resource ID XPath), preserving the hierarchy value exactly and avoiding Appium package auto-prefixing. Both locator alternatives and generated Cypress snippets use the same safe selector. Existing test specs are not rewritten; recopy old literal-ID suggestions. Positional XPath is a last-resort fallback and can become unstable as the UI changes. Generated selectors are candidates, not a guarantee of matching in every application state. The live device window remains the place for manual taps and text input.
 
 Element capture is manual and read-only; there is no continuous polling, device input injection, or new inspector Appium session. The explicit APK installation action below is separate and changes the emulator. For an existing managed Appium 2 session, the inspector reads native source and screenshot through that session. With no active sessions it uses ADB uiautomator dump and screencap, removing its temporary XML afterwards. It refuses to attach to an ambiguous session. Keep the screen stable during capture; the hierarchy and screenshot are sequential, not atomic. Do not refresh while tests are executing: device automation may compete. WebView/HTML context is not supported. Screenshots and hierarchy can contain sensitive data; avoid inspecting real passwords. The inspector binds to an ephemeral 127.0.0.1 port with a random URL path and does not persist screenshots on the host. Ctrl+C in the inspector terminal closes just the inspector, not Android or Cypress.
 
@@ -334,7 +334,7 @@ npm test
 npm pack
 ```
 
-Source: `src/` TypeScript, `types/` public declarations, `dist/` JavaScript, and `templates/android/` emulator image, original Java demo, APK build and healthcheck. The Windows provider compiles the same APK source using the Windows SDK. The supplied unit tests exercise the local HTTP mock of Appium's W3C protocol, Cypress facade, backend selection, path mapping, archive checksum parsing and native lifecycle logic. A user verified Windows v0.2.0 provisioning and both native login tests. The user also confirmed the v0.3.1 embedded preview and both tests on Windows. The user verified the v0.4.0 inspector on Windows. The v0.5.0 APK workflow has automated mocked device and DOM coverage; user-provided screenshots confirm successful Windows APK install/launch and native inspection. End-to-end execution of the generated spec remains to be verified. Linux Android boot remains unverified. GitHub Actions includes automated unit jobs and manually dispatched self-hosted KVM/WHPX smoke workflows (not run here).
+Source: `src/` TypeScript, `types/` public declarations, `dist/` JavaScript, and `templates/android/` emulator image, original Java demo, APK build and healthcheck. The Windows provider compiles the same APK source using the Windows SDK. The supplied unit tests exercise the local HTTP mock of Appium's W3C protocol, Cypress facade, backend selection, path mapping, archive checksum parsing and native lifecycle logic. A user verified Windows v0.2.0 provisioning and both native login tests. The user also confirmed the v0.3.1 embedded preview and both tests on Windows. The user verified the v0.4.0 inspector on Windows. The v0.5.0 APK workflow has automated mocked device and DOM coverage; user-provided screenshots confirm successful Windows APK install/launch and native inspection. The project owner subsequently confirmed that the v0.5.2 Inspector generated literal-resource-ID XPath selectors and that their APK test worked on Windows. Independently repeated generated-spec end-to-end execution and Linux Android boot remain unverified. GitHub Actions includes automated unit jobs and manually dispatched self-hosted KVM/WHPX smoke workflows (not run here).
 
 ## Security and known limitations
 
