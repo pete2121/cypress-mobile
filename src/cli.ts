@@ -104,7 +104,8 @@ function up(flags: Set<string>): void {
   must(compose(['up','-d','--no-build','--pull','never','--wait','--wait-timeout','600','android']), 'Android boot failed. Run cypress-mobile logs');
   console.log('Ready: Appium http://127.0.0.1:' + p.appium + ' | Android live view http://127.0.0.1:' + p.vnc + '/vnc.html?autoconnect=1&resize=scale');
 }
-const usage = `cypress-mobile 0.5.0
+const packageVersion: string = require('../package.json').version;
+const usage = `cypress-mobile ${packageVersion}
   init                              Scaffold backend/Docker and demo tests (never overwrites)
   doctor                            Detect backend and check virtualization prerequisites
   up [--device samsung-s24] [--build] [--accept-android-licenses]   Auto-init, provision once and start Android
@@ -123,7 +124,7 @@ Default profile: samsung-s24 (Android 14 / API 34, AOSP-derived Google APIs imag
 async function main(): Promise<number> {
   const [cmd = '--help', ...args] = process.argv.slice(2);
   if (['--help','-h','help'].includes(cmd)) { console.log(usage); return 0; }
-  if (['--version','-v'].includes(cmd)) { console.log('0.5.0'); return 0; }
+  if (['--version','-v'].includes(cmd)) { console.log(packageVersion); return 0; }
   const split = args.indexOf('--');
   const own = split < 0 ? args : args.slice(0,split), forwarded = split < 0 ? [] : args.slice(split+1);
   const flags = new Set(own);

@@ -43,10 +43,11 @@ jobs:
       - run: npm pack
       - name: Install package into an isolated consumer project
         run: |
+          version=$(node -p "require('./package.json').version")
           mkdir -p smoke-project
           cd smoke-project
           npm init -y
-          npm install -D ../cypress-mobile-0.5.0.tgz --ignore-scripts
+          npm install -D "../cypress-mobile-${version}.tgz" --ignore-scripts
       - name: Run actual demo APK tests
         working-directory: smoke-project
         run: npx --no-install cypress-mobile run --accept-android-licenses
@@ -81,10 +82,11 @@ jobs:
       - name: Install package into an isolated consumer project
         shell: pwsh
         run: |
+          $version = node -p "require('./package.json').version"
           New-Item -ItemType Directory -Force smoke-project | Out-Null
           cd smoke-project
           npm init -y
-          npm install -D ../cypress-mobile-0.5.0.tgz --ignore-scripts
+          npm install -D "../cypress-mobile-${version}.tgz" --ignore-scripts
       - name: Run actual demo APK tests
         working-directory: smoke-project
         run: npx --no-install cypress-mobile run --accept-android-licenses

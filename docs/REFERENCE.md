@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-This reference covers the full v0.5.0 setup, managed backends, integration and lifecycle details.
+This reference covers the full v0.5.1 setup, managed backends, integration and lifecycle details.
 
 **Install → Spin up → Test native Android using Cypress.**
 
@@ -15,11 +15,11 @@ Requirements: Node.js 20+ (22 LTS recommended), npm, internet for the first prov
 - **Windows:** Windows 11 x64 recommended, CPU virtualization in BIOS/UEFI, Windows Hypervisor Platform (WHPX) enabled. No Docker or Android Studio required. Run the package in native Windows PowerShell or Command Prompt with Windows Node, not WSL.
 - **Linux:** x86_64, Docker Engine, Docker Compose v2.20+, usable `/dev/kvm` on both the Linux host and the Docker engine. WSL2 is an experimental route only if those requirements are genuinely met.
 
-Create a new project and install the locally supplied tarball (replace the path):
+Create a new project and install from the [public npm registry](https://www.npmjs.com/package/cypress-mobile):
 
 ```bash
 npm init -y
-npm install -D /path/to/cypress-mobile-0.5.0.tgz
+npm install -D cypress-mobile
 npx cypress-mobile doctor
 ```
 
@@ -47,7 +47,7 @@ npx cypress-mobile down
 
 `init` is optional and never replaces an existing file. `run` and `up` scaffold automatically when necessary. The first provisioning can take many minutes and download several GB. The Android emulator is left running after tests, to inspect it. Use `run --stop` for one-shot cleanup.
 
-**MVP status:** The project user confirmed both native demo tests on Windows in v0.2.0 and again in v0.3.1 after the embedded-viewer regression in v0.3.0. The user also verified v0.4.0 native emulator tests after dismissing an intermittent Pixel Launcher ANR dialog, and the Mobile Element Inspector on Windows. v0.5.0 adds local APK loading, install and launch, and separate Cypress config generation. Local automated checks pass. User-provided v0.5.0 Windows screenshots show successful APK installation, launch and native element inspection; the generated spec still needs full end-to-end confirmation. Linux Docker boot remains unverified. See the [validation record](../VALIDATION.md). No npm release or Android image has been published; the supplied tarball can be installed locally.
+**MVP status:** The project user confirmed both native demo tests on Windows in v0.2.0 and again in v0.3.1 after the embedded-viewer regression in v0.3.0. The user also verified v0.4.0 native emulator tests after dismissing an intermittent Pixel Launcher ANR dialog, and the Mobile Element Inspector on Windows. v0.5.0 adds local APK loading, install and launch, and separate Cypress config generation. Local automated checks pass. User-provided v0.5.0 Windows screenshots show successful APK installation, launch and native element inspection; the generated spec still needs full end-to-end confirmation. Linux Docker boot remains unverified. See the [validation record](../VALIDATION.md). The npm package is published; no prebuilt Android image is distributed. A release tarball or a source build can also be installed locally.
 
 ## Choose a backend
 
@@ -90,13 +90,13 @@ The preview shows cached PNG step snapshots, not continuous video. After success
 
 The viewer's HTTP listener binds only to 127.0.0.1, chooses an ephemeral port, requires an unguessable path, and serves the frame in memory. The viewer is opt-in via `open --embedded` (or `MOBILE_VIEWER=1`); disabled by default, for `run`, and on the Linux backend. Test isolation remains enabled, and the viewer is revisited for each `launchApp()`. If you mix web tests and mobile tests in one spec, use separate configs or disable the viewer to avoid navigating away from your web AUT.
 
-**Upgrade an existing project from v0.3.x or v0.4.x:**
+**Upgrade an existing project:**
 
 Close Cypress, then from the same existing project:
 
 ```powershell
 npx cypress-mobile down
-npm install -D "$HOME\Downloads\cypress-mobile-0.5.0.tgz"
+npm install -D cypress-mobile@latest
 Remove-Item Env:MOBILE_VIEWER,Env:MOBILE_HEADLESS,Env:MOBILE_WINDOWLESS -ErrorAction SilentlyContinue
 npx cypress-mobile open
 ```

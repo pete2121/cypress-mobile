@@ -126,7 +126,8 @@ function up(flags) {
     must(compose(['up', '-d', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '600', 'android']), 'Android boot failed. Run cypress-mobile logs');
     console.log('Ready: Appium http://127.0.0.1:' + p.appium + ' | Android live view http://127.0.0.1:' + p.vnc + '/vnc.html?autoconnect=1&resize=scale');
 }
-const usage = `cypress-mobile 0.5.0
+const packageVersion = require('../package.json').version;
+const usage = `cypress-mobile ${packageVersion}
   init                              Scaffold backend/Docker and demo tests (never overwrites)
   doctor                            Detect backend and check virtualization prerequisites
   up [--device samsung-s24] [--build] [--accept-android-licenses]   Auto-init, provision once and start Android
@@ -149,7 +150,7 @@ async function main() {
         return 0;
     }
     if (['--version', '-v'].includes(cmd)) {
-        console.log('0.5.0');
+        console.log(packageVersion);
         return 0;
     }
     const split = args.indexOf('--');

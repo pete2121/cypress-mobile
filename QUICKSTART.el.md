@@ -1,4 +1,4 @@
-# Cypress Mobile v0.5.0 — Γρήγορη εκκίνηση
+# Cypress Mobile v0.5.1 — Γρήγορη εκκίνηση
 
 Το CLI επιλέγει μόνο του backend:
 
@@ -8,13 +8,13 @@
 
 Στα Windows χρειάζεται ενεργοποιημένο CPU virtualization στο BIOS/UEFI και Windows Hypervisor Platform από τα Windows Features. Το εργαλείο **δεν** αλλάζει αυτόματα ρυθμίσεις Windows ή BIOS.
 
-Κατέβασε το npm tarball και δημιούργησε project:
+Δημιούργησε project και εγκατέστησε κατευθείαν από το npm:
 
 ```bash
 mkdir mobile-tests
 cd mobile-tests
 npm init -y
-npm install -D /path/to/cypress-mobile-0.5.0.tgz
+npm install -D cypress-mobile
 npx cypress-mobile doctor
 ```
 
@@ -84,15 +84,15 @@ cy.mobile.get('~welcome-message').should('be.visible');
 cy.mobile.screenshot('success');
 ```
 
-**Σημαντικό:** το πρώτο setup χρειάζεται internet, αρκετό χώρο και χρόνο. Δεν έχει δημοσιευτεί npm package ή Docker image σε registry. Το Samsung S24 profile δεν είναι γνήσιο One UI. Ο χρήστης επιβεβαίωσε και τα δύο πραγματικά demo tests του v0.2.0 σε Windows. Το v0.3.0 συνδέθηκε αλλά παρουσίασε υπερμεγέθη εικόνα, ANR και Appium timeout. Ο χρήστης επιβεβαίωσε και το v0.3.1 σε Windows. Ο χρήστης επιβεβαίωσε και τον inspector του v0.4.0 και τα δύο tests μετά από χειροκίνητο κλείσιμο του Pixel Launcher ANR. Το v0.5.0 χρειάζεται νέα πραγματική δοκιμή με δικό σου APK· δεν διορθώνει το συγκεκριμένο ANR. Δες το VALIDATION.md.
+**Σημαντικό:** το πρώτο setup χρειάζεται internet, αρκετό χώρο και χρόνο. Το package διατίθεται στο [npm registry](https://www.npmjs.com/package/cypress-mobile). Δεν διατίθεται προδημοσιευμένο Docker image. Το Samsung S24 profile δεν είναι γνήσιο One UI. Ο χρήστης επιβεβαίωσε και τα δύο πραγματικά demo tests του v0.2.0 σε Windows. Το v0.3.0 συνδέθηκε αλλά παρουσίασε υπερμεγέθη εικόνα, ANR και Appium timeout. Ο χρήστης επιβεβαίωσε και το v0.3.1 σε Windows. Ο χρήστης επιβεβαίωσε και τον inspector του v0.4.0 και τα δύο tests μετά από χειροκίνητο κλείσιμο του Pixel Launcher ANR. Το v0.5.0 χρειάζεται νέα πραγματική δοκιμή με δικό σου APK· δεν διορθώνει το συγκεκριμένο ANR. Δες το VALIDATION.md.
 
-## Αναβάθμιση από v0.2.0, v0.3.x ή v0.4.x
+## Αναβάθμιση από παλαιότερη έκδοση
 
 Κλείσε το Cypress GUI και, στο ήδη υπάρχον project:
 
 ```powershell
 npx cypress-mobile down
-npm install -D "$HOME\Downloads\cypress-mobile-0.5.0.tgz"
+npm install -D cypress-mobile@latest
 Remove-Item Env:MOBILE_VIEWER,Env:MOBILE_HEADLESS,Env:MOBILE_WINDOWLESS -ErrorAction SilentlyContinue
 npx cypress-mobile open
 ```

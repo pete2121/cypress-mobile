@@ -21,7 +21,7 @@ test('CLI lists devices, rejects unknown commands and auto-scaffolds before star
   const dir=fs.mkdtempSync(path.join(process.cwd(),'test-project-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   assert.match(run(dir,'devices').stdout,/samsung-s24/);
-  assert.equal(run(dir,'--version').stdout.trim(),'0.5.0');
+  assert.equal(run(dir,'--version').stdout.trim(),require('../package.json').version);
   assert.equal(run(dir,'unknown').status,1);
   if(process.platform==='linux'){
     const fakeBin=path.join(dir,'fake-bin');

@@ -1,8 +1,16 @@
 {
   "name": "cypress-mobile",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Native Android testing bridge for Cypress with managed Windows and Linux Docker backends",
   "author": "Petros Plakogiannis",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pete2121/cypress-mobile.git"
+  },
+  "homepage": "https://github.com/pete2121/cypress-mobile#readme",
+  "bugs": {
+    "url": "https://github.com/pete2121/cypress-mobile/issues"
+  },
   "license": "MIT",
   "type": "commonjs",
   "main": "./dist/node.js",
