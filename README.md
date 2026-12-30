@@ -10,14 +10,14 @@ Created by **Petros Plakogiannis**.
 
 [![npm version](https://img.shields.io/npm/v/cypress-mobile?style=flat-square&color=16a085)](https://www.npmjs.com/package/cypress-mobile)
 [![npm downloads](https://img.shields.io/npm/dm/cypress-mobile?style=flat-square)](https://www.npmjs.com/package/cypress-mobile)
-![Android](https://img.shields.io/badge/Android-14%20%2F%20API%2034-3DDC84?style=flat-square)
+![Android](https://img.shields.io/badge/Android-14%20%2F%2015%20%7C%20API%2034%20%2F%2035-3DDC84?style=flat-square)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-x64%20%2F%20WHPX-0078D4?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-64748B?style=flat-square)
 
-[Quick start](#quick-start) · [Test your own APK](#test-your-own-apk) · [Element Inspector](#mobile-element-inspector) · [API](#mobile-api) · [CLI](#cli-reference)
+[Quick start](#quick-start) · [Device profiles](#device-profiles-windows-x64) · [Test your own APK](#test-your-own-apk) · [Element Inspector](#mobile-element-inspector) · [API](#mobile-api) · [CLI](#cli-reference)
 
-**Install → Spin up → Load APK → Inspect → Test**
+**Install. Spin up. Inspect. Test.**
 
 [View on npm](https://www.npmjs.com/package/cypress-mobile) · [GitHub repository](https://github.com/pete2121/cypress-mobile) · [Report an issue](https://github.com/pete2121/cypress-mobile/issues)
 
@@ -29,11 +29,22 @@ Install in your Node.js test project:
 npm install -D cypress-mobile
 ```
 
-[![Cypress test runner executing native Android login tests alongside the Windows Android emulator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/cypress-android-runner.webp)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/cypress-android-runner.webp)
+[![Animated demonstration: Cypress runs both native Android login tests on the Pixel 9-like Android 15 emulator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/pixel-9-android-15-demo.gif)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/pixel-9-android-15-demo.gif)
 
-*Native Android test execution in Cypress on Windows, with the live emulator alongside the test runner.*
+*Real Windows demonstration: Pixel 9-like / Android 15 (API 35). Both native Android demo tests pass (valid and invalid credentials). The emulator remains interactive alongside the Cypress runner.*
 
 > Cypress Mobile is an independent, experimental open-source bridge. It does not modify Cypress or pretend that native Android elements are browser DOM elements. Cypress executes and reports the tests; Appium drives the real Android UI.
+
+## New in v0.6.0 — Multi-Device Support
+
+Choose your Android virtual device and OS version without rebuilding your test project. Windows now offers **five device profiles and six device/Android combinations**, with Android 14 (API 34) and Android 15 (API 35), on-demand system image provisioning, separate persistent device data and runtime device metadata in the Inspector.
+
+```bash
+npx cypress-mobile devices
+npx cypress-mobile up --device pixel-9 --android 15 --accept-android-licenses
+```
+
+**Pixel 9-like / Android 15 has been verified on Windows by the project maintainer: both native demo tests passed and the Inspector reported Android 15 / API 35.** Other new profiles are available for early testing; the tablet profile is experimental due to a reported UiAutomator2 session issue. See the [device matrix](#device-profiles-windows-x64) and [release notes](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/docs/releases/v0.6.0.md).
 
 ## Why Cypress Mobile?
 
@@ -65,6 +76,7 @@ This example uses the included, locally built demo application and test-only cre
 | Feature | What you get |
 | --- | --- |
 | **Managed Android environment** | Automatic provisioning, cached toolchain, emulator startup and Appium lifecycle |
+| **Multi-device support (Windows)** | Choose a phone or experimental tablet profile and a supported Android version; reuse the toolchain and separate device data |
 | **Live device interaction** | A real, interactive native emulator window on Windows; noVNC on Linux |
 | **Cypress integration** | Custom `cy.mobile` commands, native assertions, screenshots and normal Cypress test execution |
 | **Mobile Element Inspector** | Select visible elements, search the Android hierarchy, inspect attributes and copy locator code |
@@ -75,14 +87,54 @@ This example uses the included, locally built demo application and test-only cre
 
 ## Supported environments
 
-| Environment | Backend | Status in v0.5.2 |
+| Environment | Backend | Status in v0.6.0 |
 | --- | --- | --- |
 | Windows x64 | Native Android Emulator + WHPX | Primary development and user-tested platform |
 | Linux x86_64 | Docker Compose + KVM | Implemented; real KVM/emulator boot still requires validation |
 | WSL2 | Linux Docker backend with usable KVM | Experimental |
 | macOS / ARM | — | Not supported in this MVP |
 
-Both managed backends target a real Android 14 (API 34) Google APIs x86_64 emulator image. The default `samsung-s24` profile defines S24-like screen dimensions, density and resources. It is not a physical Samsung device or Samsung One UI.
+Both managed backends support Android 14 (API 34) Google APIs x86_64. Starting with v0.6.0, Windows also supports Android 15 (API 35) and selectable device profiles. Linux Docker remains on the original samsung-s24 / Android 14 configuration. All profiles approximate hardware characteristics; they do not emulate OEM firmware, Samsung One UI or physical devices.
+
+### Device profiles (Windows x64)
+
+| CLI device ID | Hardware profile | Android | API | Validation status |
+| --- | --- | --- | --- | --- |
+| `samsung-s24` | Samsung Galaxy S24-like (default) | 14 | 34 | Established Windows baseline; v0.6.0 retest pending |
+| `samsung-s25` | Samsung Galaxy S25-like | 15 | 35 | Available; real-host validation pending |
+| `pixel-8` | Google Pixel 8-like | 14 | 34 | Available; real-host validation pending |
+| `pixel-9` | Google Pixel 9-like | 15 | 35 | Windows boot, Inspector and both demo tests verified by maintainer |
+| `tablet` | Android Tablet | 14 or 15 | 34 or 35 | **Experimental — known session issue** |
+
+[![Windows terminal listing the five device profiles and six supported Android combinations](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/device-catalog-v060.png)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/device-catalog-v060.png)
+
+*The device catalog also lists the display resolution and density of each hardware profile.*
+
+```bash
+npx cypress-mobile devices
+npx cypress-mobile up --device pixel-9 --android 15 --accept-android-licenses
+npx cypress-mobile inspect
+```
+
+The first Android 15 selection downloads its Google APIs system image into the existing SDK cache. Java, Appium, Cypress and the Android 14 image are reused. The Inspector displays the configured profile and reads the actual Android release/API from the running emulator.
+
+[![Mobile Element Inspector connected to a Google Pixel 9-like Android 15 API 35 emulator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/pixel-9-android-15-inspector.webp)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/pixel-9-android-15-inspector.webp)
+
+*The maintainer's Windows session: Google Pixel 9-like, Android 15, API 35, with native hierarchy and 1080 × 2424 display.*
+
+The [animated demo above](#cypress-mobile) shows both built-in native login tests passing on the same Pixel 9-like profile.
+
+Stop the current stack before switching devices:
+
+```bash
+npx cypress-mobile down
+npx cypress-mobile open --device samsung-s24 --android 14
+```
+
+Both `open` and `run` accept the same device flags (place them before the Cypress argument separator `--`). After a successful startup, subsequent commands without device flags reuse the project's last selected profile/version. The original S24 AVD is preserved. Each other combination has its own persistent AVD, so installed apps and device data are not shared across profiles. Install your APK on each new device or let the configured Appium session install it. Only one managed stack per project runs at a time; close the Inspector and Cypress before switching and reopen them afterward. Allow additional disk space for the new image and each AVD.
+
+> [!NOTE]
+> **Tablet is experimental in v0.6.0.** The maintainer reported a tablet test failure where Appium could not proxy a failure screenshot because the UiAutomator2 instrumentation process was no longer running. The root cause is not confirmed. Use a phone profile for more established behavior while tablet stability is investigated. Multi-device selection currently applies to Windows x64 only; Linux Docker remains on the original S24-like Android 14 configuration.
 
 ### Prerequisites
 
@@ -106,9 +158,9 @@ npm install -D cypress-mobile
 npx cypress-mobile doctor
 ```
 
-If you already have a Node.js or Cypress project, run only the install and doctor commands in its root. To pin this exact release, use `npm install -D cypress-mobile@0.5.2`.
+If you already have a Node.js or Cypress project, run only the install and doctor commands in its root. To pin this exact release, use `npm install -D cypress-mobile@0.6.0`.
 
-Prefer installing from a file? Download the tarball from [GitHub Releases](https://github.com/pete2121/cypress-mobile/releases) and run `npm install -D ./cypress-mobile-0.5.2.tgz`.
+Prefer installing from a file? Download the tarball from [GitHub Releases](https://github.com/pete2121/cypress-mobile/releases) and run `npm install -D ./cypress-mobile-0.6.0.tgz`.
 
 ### 2. Spin up Android
 
@@ -167,9 +219,9 @@ npx cypress-mobile inspect
 4. **Generate Cypress config** — create an isolated config, support file and starter launch/screenshot test.
 5. **Copy run command** — paste the generated command into a second project terminal to launch the new test project in Cypress.
 
-[![Mobile Element Inspector installing a loaded APK with detected package, launcher activity and version](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/apk-install.png)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/apk-install.png)
+[![Mobile Element Inspector installing a loaded APK with detected package, launcher activity and version](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/apk-install.png)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/apk-install.png)
 
-[![Mobile Element Inspector showing a loaded example APK, its selected Create account element and generated Cypress XPath code](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/apk-sprite.png)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/apk-sprite.png)
+[![Mobile Element Inspector showing a loaded example APK, its selected Create account element and generated Cypress XPath code](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/apk-sprite.png)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/apk-sprite.png)
 
 *Illustrative screenshots adapted from a real Windows APK installation and inspection session. The example app is renamed Sprite, recolored and its APK metadata anonymized for public documentation. Neither screenshot implies affiliation with the original app or any brand.*
 
@@ -200,7 +252,7 @@ The generated spec is a starting point for your own tests, not automatically gen
 
 ## Mobile Element Inspector
 
-[![Cypress Mobile Element Inspector showing a native login screen, selected password field, UI hierarchy and generated Cypress locator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/element-inspector.webp)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/element-inspector.webp)
+[![Cypress Mobile Element Inspector showing a native login screen, selected password field, UI hierarchy and generated Cypress locator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/element-inspector.webp)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/element-inspector.webp)
 
 *Inspect a native Android screen, select elements in the hierarchy and generate Cypress commands.*
 
@@ -217,7 +269,7 @@ The CLI starts a local browser-based inspector. Inspect an already running devic
 
 Navigate **on the live emulator**, then click **Refresh screen** in the Inspector to capture the current Android hierarchy and screenshot. Refresh only while tests are paused or stopped; the snapshot is read-only and not live video.
 
-[![Native Android inspector hierarchy showing the Chrome browser surface and XPath-based locator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/native-browser-hierarchy.webp)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.5.2/docs/screenshots/native-browser-hierarchy.webp)
+[![Native Android inspector hierarchy showing the Chrome browser surface and XPath-based locator](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/native-browser-hierarchy.webp)](https://raw.githubusercontent.com/pete2121/cypress-mobile/v0.6.0/docs/screenshots/native-browser-hierarchy.webp)
 
 *The inspector can also expose native Android views from other apps, including browser surfaces. This example does not demonstrate DOM or WebView automation.*
 
@@ -293,8 +345,11 @@ Native locators are not CSS selectors. `cy.mobile.get()` returns a native select
 | --- | --- |
 | `npx cypress-mobile doctor` | Check host requirements and available acceleration |
 | `npx cypress-mobile init` | Create mobile test scaffolding without replacing existing files |
-| `npx cypress-mobile devices` | List available device profiles |
-| `npx cypress-mobile up --device samsung-s24` | Start the managed Android environment |
+| `npx cypress-mobile devices` | List available device profiles, supported Android/API levels, resolutions and densities |
+| `npx cypress-mobile up --device samsung-s24 --android 14` | Select and start a managed profile |
+| `npx cypress-mobile up --device pixel-9 --android 15` | Start Android 15 on the Pixel 9-like profile (Windows; add license acceptance for first image download) |
+| `npx cypress-mobile open --device pixel-9 --android 15` | Open Cypress on a selected profile (Windows) |
+| `npx cypress-mobile run --device pixel-9 --android 15` | Run Cypress headlessly on a selected profile (Windows) |
 | `npx cypress-mobile open` | Interactive Cypress workflow |
 | `npx cypress-mobile open --embedded` | Optional Windows AUT step preview |
 | `npx cypress-mobile inspect` | Start the local element Inspector |
@@ -311,7 +366,7 @@ Pass Cypress arguments after `--`:
 npx cypress-mobile run -- --spec cypress/e2e/mobile/login.cy.js
 ```
 
-For manual configuration, advanced Appium capabilities, existing Cypress integrations, backend internals and environment variables, see the [Technical Reference](https://github.com/pete2121/cypress-mobile/blob/v0.5.2/docs/REFERENCE.md).
+For manual configuration, advanced Appium capabilities, existing Cypress integrations, backend internals and environment variables, see the [Technical Reference](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/docs/REFERENCE.md).
 
 ## Development
 
@@ -330,14 +385,16 @@ The repository includes GitHub Actions for automated Windows and Linux unit test
 
 | Validation | Evidence |
 | --- | --- |
-| TypeScript compilation and automated suite | 51/51 tests passed in the v0.5.2 build |
+| TypeScript compilation and automated suite | 59/59 tests passed in the v0.6.0 build |
 | Package installation and config generation | Verified locally with mock device integration |
 | Windows native demo and Inspector | Confirmed in earlier user tests |
 | v0.5.0 APK installation and inspection | User-provided Windows screenshots show successful launch and element inspection |
 | Literal resource ID selector regression | User confirmed v0.5.2 Inspector-generated literal-ID XPath selectors and the application test on a Windows Android emulator; automated regressions pass |
+| New device profiles and Android 15 | Automated catalog, CLI, AVD isolation, image caching and Inspector metadata tests; Pixel 9-like Android 15 boot, Inspector and both native login demo tests confirmed by maintainer on Windows |
+| Android Tablet | Experimental; UiAutomator2 instrumentation no longer running during failure-screenshot capture in a maintainer test (root cause unresolved) |
 | Linux KVM smoke and independently repeated generated-spec integration test | Full end-to-end verification still pending |
 
-See [Validation record](https://github.com/pete2121/cypress-mobile/blob/v0.5.2/VALIDATION.md) for the distinction between automated mocks, user-observed device results and checks still pending.
+See [Validation record](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/VALIDATION.md) for the distinction between automated mocks, user-observed device results and checks still pending.
 
 ### Contributing
 
@@ -345,9 +402,10 @@ Issues, reproducible bug reports, documentation improvements and pull requests a
 
 ## Project status and limitations
 
-Cypress Mobile is currently **v0.5.2**, an early MVP, not a production-stability guarantee.
+Cypress Mobile is currently **v0.6.0**, an early MVP, not a production-stability guarantee.
 
-- Native Android automation on a managed x64 emulator; physical devices, device farms, parallel suites, iOS and macOS/ARM support are not part of this version.
+- Native Android automation on a managed x64 emulator; physical devices, OEM-specific firmware, device farms, parallel suites, iOS and macOS/ARM support are not part of this version. Windows Pixel 9-like / Android 15 boot, Inspector and both demo tests were maintainer-verified; S25-like, Pixel 8-like and full cross-profile/session validation remain pending.
+- Tablet profiles are experimental; a UiAutomator2 session loss was reported during tablet testing. Investigation is deferred to a later bug-fix release.
 - WebView/HTML context and browser DOM automation are out of scope.
 - Intermittent Android system ANR dialogs have been observed on Windows. The root cause is not resolved.
 - The Inspector and embedded preview use snapshots, not a continuous interactive video stream.
@@ -356,13 +414,13 @@ Cypress Mobile is currently **v0.5.2**, an early MVP, not a production-stability
 
 ## Documentation
 
-- [Technical Reference](https://github.com/pete2121/cypress-mobile/blob/v0.5.2/docs/REFERENCE.md) — configuration, lifecycle, selectors and backend details.
-- [Greek Quick Start](https://github.com/pete2121/cypress-mobile/blob/v0.5.2/QUICKSTART.el.md) — οδηγίες εγκατάστασης και χρήσης στα ελληνικά.
-- [Validation record](https://github.com/pete2121/cypress-mobile/blob/v0.5.2/VALIDATION.md) — automated checks and real-device validation status.
+- [Technical Reference](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/docs/REFERENCE.md) — configuration, lifecycle, selectors and backend details.
+- [Greek Quick Start](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/QUICKSTART.el.md) — οδηγίες εγκατάστασης και χρήσης στα ελληνικά.
+- [Validation record](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/VALIDATION.md) — automated checks and real-device validation status.
 
 ## License and acknowledgments
 
-[MIT License](https://github.com/pete2121/cypress-mobile/blob/v0.5.2/LICENSE) — applies to this project's own source code. Third-party components retain their respective licenses and terms.
+[MIT License](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/LICENSE) — applies to this project's own source code. Third-party components retain their respective licenses and terms.
 
 Built around the excellent [Cypress](https://www.cypress.io/), [Appium](https://appium.io/), [Android Emulator](https://developer.android.com/studio/run/emulator), [UiAutomator2](https://github.com/appium/appium-uiautomator2-driver) and [Docker](https://www.docker.com/) ecosystems.
 

@@ -36,3 +36,5 @@ footer{align-items:center;flex-wrap:wrap}
 .footer-credit{font-size:11px;white-space:nowrap;color:var(--muted)}
 .footer-credit strong{font-weight:600;color:var(--accent)}
 @media(max-width:650px){footer{align-items:flex-start;gap:4px}}
+
+.brand .device-info{color:var(--accent);font-size:12px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}

@@ -19,6 +19,19 @@ function makeAdbCommand(file, prefix, env = process.env) {
         });
     });
 }
+async function readDeviceInfo(target) {
+    // Read actual runtime properties rather than guessing from the selected profile.
+    const read = async (prop, pattern) => {
+        try {
+            const value = (await target.adb(['-s', target.serial, 'shell', 'getprop', prop], 5000)).toString('utf8').trim();
+            return pattern.test(value) ? value : null;
+        }
+        catch {
+            return null;
+        }
+    };
+    return { profile: target.deviceProfile ?? 'Managed Android', android: await read('ro.build.version.release', /^[0-9][0-9A-Za-z._-]{0,20}$/), api: await read('ro.build.version.sdk', /^\d{1,3}$/) };
+}
 function pngDimensions(png) {
     if (!isPng(png) || png.toString('ascii', 12, 16) !== 'IHDR')
         throw new Error('Android did not return a valid PNG screenshot');
@@ -92,15 +105,17 @@ class InspectorServer {
     capture;
     assets;
     apk;
+    device;
     server;
     started;
     origin = '';
     busy = false;
     route = '/' + randomUUID() + '/';
-    constructor(capture, assets = path.join(__dirname, '..', 'templates', 'inspector'), apk) {
+    constructor(capture, assets = path.join(__dirname, '..', 'templates', 'inspector'), apk, device) {
         this.capture = capture;
         this.assets = assets;
         this.apk = apk;
+        this.device = device;
     }
     async request(req, res) {
         res.setHeader('Cache-Control', 'no-store');
@@ -114,6 +129,14 @@ class InspectorServer {
             return;
         }
         const pathname = new URL(req.url || '/', this.origin).pathname;
+        if (pathname === this.route + 'device') {
+            if (req.method !== 'GET') {
+                send(405, { error: 'Method not allowed' });
+                return;
+            }
+            send(200, this.device ?? { profile: 'Managed Android', android: null, api: null });
+            return;
+        }
         if (pathname === this.route + 'apk/status') {
             if (req.method !== 'GET') {
                 send(405, { error: 'Method not allowed' });
@@ -271,7 +294,9 @@ class InspectorServer {
 async function runInspector(target, launchBrowser = true) {
     await target.verify?.();
     const manager = target.apkTools ? new ApkManager(target.apkTools, { serial: target.serial, adb: target.adb, verify: target.verify, sessions: sessionReader(target) }) : undefined;
-    const inspector = new InspectorServer(makeCapture(target), undefined, manager);
+    const device = await readDeviceInfo(target);
+    await target.verify?.();
+    const inspector = new InspectorServer(makeCapture(target), undefined, manager, device);
     const url = await inspector.url();
     console.log('Mobile Element Inspector: ' + url);
     console.log('Navigate on the emulator, pause tests, then click Refresh. Close Cypress sessions before Install & Launch. Ctrl+C closes only the inspector.');
@@ -288,4 +313,4 @@ async function runInspector(target, launchBrowser = true) {
     });
     return 0;
 }
-module.exports = { makeAdbCommand, makeCapture, pngDimensions, InspectorServer, runInspector };
+module.exports = { readDeviceInfo, makeAdbCommand, makeCapture, pngDimensions, InspectorServer, runInspector };

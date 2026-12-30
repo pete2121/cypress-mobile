@@ -1,6 +1,6 @@
 {
   "name": "cypress-mobile",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Native Android testing bridge for Cypress with managed Windows and Linux Docker backends",
   "author": "Petros Plakogiannis",
   "repository": {

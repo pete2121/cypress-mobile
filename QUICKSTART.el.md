@@ -1,4 +1,4 @@
-# Cypress Mobile v0.5.2 — Γρήγορη εκκίνηση
+# Cypress Mobile v0.6.0 — Γρήγορη εκκίνηση
 
 Το CLI επιλέγει μόνο του backend:
 
@@ -65,6 +65,18 @@ npx cypress-mobile logs --no-follow
 npx cypress-mobile down
 ```
 
+## Επιλογή συσκευής (Windows x64)
+
+```powershell
+npx cypress-mobile devices
+npx cypress-mobile down
+npx cypress-mobile up --device pixel-9 --android 15 --accept-android-licenses
+npx cypress-mobile inspect
+```
+
+Η πρώτη εκκίνηση Android 15 κατεβάζει μόνο το πρόσθετο system image όταν υπάρχει ήδη το SDK/toolchain. Διαθέσιμα: `samsung-s24` (14), `samsung-s25` (15), `pixel-8` (14), `pixel-9` (15), `tablet` (14/15). Μπορείς να χρησιμοποιήσεις τις ίδιες επιλογές και στο `open` ή `run` πριν το `--`. Το `down` δεν διαγράφει τα δεδομένα AVD. Κάθε συνδυασμός έχει ξεχωριστά δεδομένα, ενώ το τελευταίο προφίλ επαναχρησιμοποιείται όταν δεν δώσεις επιλογές. Ο Inspector δείχνει profile, Android version και API level. Τα προφίλ είναι προσεγγίσεις hardware και όχι πραγματικές συσκευές ή One UI. Στο Linux Docker προς το παρόν υποστηρίζεται μόνο το S24-like/Android 14. Κλείσε Cypress/Inspector πριν αλλάξεις συσκευή. Το Pixel 9-like / Android 15 επιβεβαιώθηκε από τον maintainer σε Windows, με τα δύο demo tests πράσινα και τον Inspector να εμφανίζει Android 15 / API 35. Το tablet παραμένει πειραματικό: αναφέρθηκε απώλεια του UiAutomator2 instrumentation κατά τη λήψη screenshot μετά από αποτυχία test, χωρίς επιβεβαιωμένη αιτία. Για τώρα προτίμησε phone profile.
+
+
 ## Δική σου εφαρμογή APK (v0.5.0)
 
 Κλείσε το Cypress GUI και άφησε τον managed Android emulator ανοιχτό. Σε PowerShell στο project:
@@ -81,7 +93,7 @@ npx cypress-mobile inspect
 3. **Generate Cypress config:** δημιουργεί ξεχωριστό config, support file και ένα starter launch/screenshot spec. Δεν αλλάζει τα υπάρχοντα tests.
 4. **Copy run command:** επικόλλησε την εντολή σε δεύτερο τερματικό, για να ανοίξεις το Cypress με το συγκεκριμένο config.
 
-Πλοηγήσου ελεύθερα στον emulator πριν ανοίξεις το Cypress, πάτα Refresh screen και πάρε τους selectors που χρειάζεσαι. Η εγκατάσταση μπλοκάρεται αν υπάρχει ενεργό Appium session. Μην ξεκινάς tests κατά την εγκατάσταση. Υποστηρίζονται standalone APK έως 512 MiB, όχι AAB/split APK. Χρησιμοποίησε δικά σου ή έμπιστα APK συμβατά με το Android 14 x86_64 emulator. Αν υπάρχουν πολλαπλές launch activities, επιλέγεται η πρώτη. Η επιλογή APK δεν διατηρείται μετά από restart του inspector, αλλά το αποθηκευμένο αρχείο και τα generated files παραμένουν στο project. Μην ανεβάζεις ιδιωτικά APK σε δημόσιο GitHub repository.
+Πλοηγήσου ελεύθερα στον emulator πριν ανοίξεις το Cypress, πάτα Refresh screen και πάρε τους selectors που χρειάζεσαι. Η εγκατάσταση μπλοκάρεται αν υπάρχει ενεργό Appium session. Μην ξεκινάς tests κατά την εγκατάσταση. Υποστηρίζονται standalone APK έως 512 MiB, όχι AAB/split APK. Χρησιμοποίησε δικά σου ή έμπιστα APK συμβατά με το επιλεγμένο Android 14/15 x86_64 emulator. Αν υπάρχουν πολλαπλές launch activities, επιλέγεται η πρώτη. Η επιλογή APK δεν διατηρείται μετά από restart του inspector, αλλά το αποθηκευμένο αρχείο και τα generated files παραμένουν στο project. Μην ανεβάζεις ιδιωτικά APK σε δημόσιο GitHub repository.
 
 Τα selectors και το API είναι ίδια σε Windows και Linux.
 

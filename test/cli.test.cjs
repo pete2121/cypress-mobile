@@ -36,3 +36,20 @@ test('CLI lists devices, rejects unknown commands and auto-scaffolds before star
   assert.match(run(dir,'--help').stdout,/open \[--embedded\]/);
   assert.match(run(dir,'inspect','--bad').stderr,/Invalid arguments/);
 });
+
+test('CLI validates device arguments before provisioning and lists every supported profile',t=>{
+  const dir=fs.mkdtempSync(path.join(process.cwd(),'test-project-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const list=run(dir,'devices').stdout;
+  for(const id of ['samsung-s24','samsung-s25','pixel-8','pixel-9','tablet'])assert.ok(list.includes(id));
+  assert.match(list,/pixel-9.*Android 15 \/ API 35/);
+  for(const args of [['up','--device'],['open','--android','35'],['run','--device','pixel-9','--android','14'],['up','--device','tablet','--device','tablet']]){
+    assert.equal(run(dir,...args).status,1);
+  }
+  assert.ok(!fs.existsSync(path.join(dir,'.cypress-mobile')));
+  if(process.platform==='linux'){
+    const result=run(dir,'up','--device','pixel-9','--android','15');
+    assert.match(result.stderr,/Linux Docker currently supports samsung-s24/);
+    assert.ok(!fs.existsSync(path.join(dir,'.cypress-mobile')));
+  }
+});

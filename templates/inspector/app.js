@@ -1,6 +1,6 @@
 'use strict';
 const byId=id=>document.getElementById(id);
-const ui=Object.fromEntries(['refresh','status','canvas','screen','empty','dimensions','count','search','tree','tree-summary','parent','selection-empty','selection','element-name','element-flags','attributes','locator','locator-note','selector-value','action','code','copy-selector','copy-code','copy-feedback','capture-info','load-apk','apk-file','apk-panel','apk-name','apk-path','apk-package','apk-activity','apk-version','apk-metadata','apk-message','install-apk','generate-config','apk-config','apk-config-path','apk-spec-path','apk-run-command','copy-run-command'].map(id=>[id,byId(id)]));
+const ui=Object.fromEntries(['device-info','refresh','status','canvas','screen','empty','dimensions','count','search','tree','tree-summary','parent','selection-empty','selection','element-name','element-flags','attributes','locator','locator-note','selector-value','action','code','copy-selector','copy-code','copy-feedback','capture-info','load-apk','apk-file','apk-panel','apk-name','apk-path','apk-package','apk-activity','apk-version','apk-metadata','apk-message','install-apk','generate-config','apk-config','apk-config-path','apk-spec-path','apk-run-command','copy-run-command'].map(id=>[id,byId(id)]));
 const ctx=ui.canvas.getContext('2d');
 let snapshot=null, image=null, selected=null, busy=false, loadedApk=null, apkBusy=false, apkEnabled=true, apkLimit=512*1024*1024;
 function status(message,kind=''){ui.status.textContent=message;ui.status.className='connection '+kind;}
@@ -207,3 +207,13 @@ async function restoreApk(){
   }catch{/* Inspector remains usable if the optional APK status request fails. */}
 }
 restoreApk();
+
+async function showDeviceInfo(){
+  try{
+    const response=await fetch('device',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if(!response.ok)throw new Error('Device information unavailable');
+    const info=await response.json();
+    ui['device-info'].textContent=info.profile+' · Android '+(info.android??'unknown')+' · API '+(info.api??'unknown');
+  }catch{ui['device-info'].textContent='Device information unavailable';}
+}
+showDeviceInfo();

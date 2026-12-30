@@ -1,3 +1,4 @@
+import type { DeviceRequest, DeviceSelection } from './devices';
 export type WindowsProvider = 'windows';
 const fs = require('node:fs') as typeof import('node:fs');
 const fsp = require('node:fs/promises') as typeof import('node:fs/promises');
@@ -8,6 +9,7 @@ const { createHash, randomUUID } = require('node:crypto') as typeof import('node
 const { pipeline } = require('node:stream/promises') as typeof import('node:stream/promises');
 const net = require('node:net') as typeof import('node:net');
 const { emulatorPort } = require('./backend.js') as {emulatorPort(value?: string): number};
+const devices = require('./devices.js') as typeof import('./devices');
 type NativeState = { version: 1; avd: string; serial: string; appiumPort: number; consolePort: number; emulatorPid?: number; appiumPid?: number; appiumEntry: string; emulatorExe: string; log: string; consolePolicy?: 'hidden-v1' | 'legacy'; headless?: boolean };
 type RunResult = { status: number; stdout: string; stderr: string };
 type RunOpts = { capture?: boolean; input?: string; timeout?: number; env?: NodeJS.ProcessEnv; cwd?: string; allowFailure?: boolean };
@@ -67,6 +69,9 @@ class WindowsNative {
   appiumHome: string;
   projectDir: string;
   avd: string;
+  baseAvd: string;
+  selection:DeviceSelection=devices.DEFAULT;
+  selectionFile:string;
   avdHome: string;
   stateFile: string;
   readyFile: string;
@@ -88,7 +93,9 @@ class WindowsNative {
     this.tools = path.join(this.home,'tools');
     this.appiumHome = path.join(this.home,'appium-home');
     this.projectDir = path.join(root,'.cypress-mobile','native');
-    this.avd = 'cypress-mobile-' + createHash('sha256').update(root.toLowerCase()).digest('hex').slice(0,12);
+    this.baseAvd = 'cypress-mobile-' + createHash('sha256').update(root.toLowerCase()).digest('hex').slice(0,12);
+    this.avd=this.baseAvd;
+    this.selectionFile=path.join(this.projectDir,'device.json');
     this.avdHome = path.join(this.projectDir,'avd');
     this.stateFile = path.join(this.projectDir,'state.json');
     this.readyFile = path.join(this.home,'ready.json');
@@ -228,12 +235,40 @@ class WindowsNative {
       await fsp.writeFile(this.readyFile,JSON.stringify({version:TOOLCHAIN_VERSION,appium:APPIUM,driver:DRIVER,cypress:CYPRESS})+'\n');
     } finally { await fsp.rmdir(lock); }
   }
+  async ensureSystemImage(accept:boolean):Promise<void>{
+    const image=devices.systemImage(this.selection.android);
+    const installed=()=>fs.existsSync(path.join(this.sdk,...image.split(';'),'system.img'));
+    if(installed())return;
+    if(!accept)throw new Error('Android '+this.selection.android+' system image is not installed. Review https://developer.android.com/studio/terms and retry with --accept-android-licenses.');
+    const lock=path.join(this.home,'setup.lock');
+    try{await fsp.mkdir(lock);}catch{throw new Error('Another toolchain setup may be running. Do not remove '+lock+' until you confirm it is inactive.');}
+    try{
+      if(!installed()){
+        console.log('Downloading Android '+this.selection.android+' / API '+devices.apiLevel(this.selection.android)+' system image (one time)...');
+        this.invoke(this.sdkmanager,['--sdk_root='+this.sdk,'--licenses'],{input:'y\n'.repeat(100)});
+        this.invoke(this.sdkmanager,['--sdk_root='+this.sdk,image],{input:'y\n'.repeat(100)});
+        if(!installed())throw new Error('Android system image installation did not complete: '+image);
+      }
+    }finally{await fsp.rmdir(lock);}
+  }
+  lastSelection():DeviceSelection {
+    if(!fs.existsSync(this.selectionFile))return devices.DEFAULT;
+    const value=JSON.parse(fs.readFileSync(this.selectionFile,'utf8'));
+    if(typeof value?.device!=='string'||![14,15].includes(value.android))throw new Error('Invalid device selection file: '+this.selectionFile);
+    return devices.resolveDevice({device:value.device,android:value.android});
+  }
+  saveSelection():void{
+    const temp=this.selectionFile+'.'+randomUUID()+'.tmp';
+    fs.writeFileSync(temp,JSON.stringify(this.selection,null,2)+'\n',{flag:'wx'});
+    fs.renameSync(temp,this.selectionFile);
+  }
   createAvd(): void {
     fs.mkdirSync(this.avdHome,{recursive:true});
     const ini = path.join(this.avdHome,this.avd+'.avd','config.ini');
     if (!fs.existsSync(ini)) {
-      this.invoke(this.avdmanager,['create','avd','--name',this.avd,'--package',SYSTEM_IMAGE,'--device','pixel_6','--force'],{input:'no\n'});
-      const profile = fs.readFileSync(path.join(this.root,'.cypress-mobile','android','profile.ini'),'utf8').replace(/^hw\.gpu\.mode=.*$/m,'hw.gpu.mode=auto');
+      this.invoke(this.avdmanager,['create','avd','--name',this.avd,'--package',devices.systemImage(this.selection.android),'--device','pixel_6','--force'],{input:'no\n'});
+      let profile = fs.readFileSync(path.join(this.root,'.cypress-mobile','android','profile.ini'),'utf8').replace(/^hw\.gpu\.mode=.*$/m,'hw.gpu.mode=auto');
+      if(this.avd!==this.baseAvd)profile=mergeAvdProfile(profile,devices.profileOverrides(this.selection));
       fs.writeFileSync(ini,mergeAvdProfile(fs.readFileSync(ini,'utf8'),profile));
     }
   }
@@ -265,7 +300,7 @@ class WindowsNative {
   state(): NativeState|undefined {
     if(!fs.existsSync(this.stateFile))return;
     const value=JSON.parse(fs.readFileSync(this.stateFile,'utf8'));
-    if(!verifyState(value,this.avd))throw new Error('Invalid native process state; inspect '+this.stateFile);
+    if(!devices.selectionFromAvd(this.baseAvd,value?.avd)||!verifyState(value,value.avd))throw new Error('Invalid native process state; inspect '+this.stateFile);
     // Never use arbitrary executable paths from editable state as ownership evidence.
     if(value.emulatorExe!==this.emulator || value.appiumEntry!==this.bin('appium') || value.log!==path.join(this.projectDir,'appium.log')) throw new Error('Native state does not match managed toolchain or project paths');
     return value;
@@ -352,18 +387,30 @@ class WindowsNative {
   async ready(state:NativeState):Promise<boolean>{
     return this.processMatches(state.appiumPid,[state.appiumEntry,state.log]) && this.booted(state) && await this.appiumReady(state);
   }
-  async up(flags:Set<string>):Promise<void>{
-    return this.withLifecycleLock(()=>this.upUnlocked(flags));
+  verifyAndroidApi(state:NativeState):void {
+    const result=this.adbRun(state.serial,['shell','getprop','ro.build.version.sdk']);
+    const expected=String(devices.apiLevel(this.selection.android));
+    if(result.status!==0||result.stdout.trim()!==expected)throw new Error('Expected Android API '+expected+', but '+state.serial+' reports '+(result.stdout.trim()||'unknown')+'. Check the managed AVD configuration.');
   }
-  async upUnlocked(flags:Set<string>):Promise<void>{
+  async up(flags:Set<string>,request:DeviceRequest={}):Promise<void>{
+    return this.withLifecycleLock(()=>this.upUnlocked(flags,request));
+  }
+  async upUnlocked(flags:Set<string>,request:DeviceRequest={}):Promise<void>{
     if(!fs.existsSync(path.join(this.root,'cypress.mobile.config.cjs')))throw new Error('Run cypress-mobile init first');
+    const previous=this.state();
+    const active=previous?devices.selectionFromAvd(this.baseAvd,previous.avd):undefined;
+    this.selection=devices.resolveDevice(request,active??this.lastSelection());
+    this.avd=devices.avdName(this.baseAvd,this.selection);
+    if(previous&&previous.avd!==this.avd)throw new Error('Existing stack uses '+devices.selectionLabel(active!)+'. Run cypress-mobile down before switching devices.');
+    console.log('Device: '+devices.selectionLabel(this.selection));
     if(!await this.doctor())throw new Error('Host prerequisites failed');
     const accept=flags.has('--accept-android-licenses')||process.env.MOBILE_ACCEPT_ANDROID_LICENSES==='1';
     if(flags.has('--build')&&!accept) throw new Error('A toolchain refresh requires explicit --accept-android-licenses');
-    const previous=this.state();
     if(previous){
       if(previous.appiumPort!==this.appiumPort||previous.consolePort!==this.consolePort)throw new Error('Existing state uses different ports; run down before changing ports');
       if(!flags.has('--build')&&await this.ready(previous)){
+        this.verifyAndroidApi(previous);
+        this.saveSelection();
         console.log('Android is already ready at http://127.0.0.1:'+this.appiumPort);
         if(previous.consolePolicy!=='hidden-v1') console.log('This stack predates hidden Appium subprocesses; run down and open again to apply the new policy.');
         if(previous.headless===undefined||previous.headless!==(process.env.MOBILE_HEADLESS==='1')) console.log('Existing emulator window mode is unchanged. Run down and open again to apply the requested window mode.');
@@ -372,12 +419,13 @@ class WindowsNative {
       if(!await this.stopState(previous))throw new Error('Could not safely stop stale project processes; inspect logs');
     }
     await this.install(accept,flags.has('--build'));
+    await this.ensureSystemImage(accept);
     if(!this.acceleration())throw new Error('Android hardware acceleration unavailable');
     for(const port of [this.appiumPort,this.consolePort,this.consolePort+1])if(!await portAvailable(port))throw new Error('Port '+port+' is occupied; choose MOBILE_APPIUM_PORT or MOBILE_EMULATOR_PORT');
     this.createAvd();this.buildDemo();
     const state:NativeState={version:1,avd:this.avd,serial:this.serial,appiumPort:this.appiumPort,consolePort:this.consolePort,appiumEntry:this.bin('appium'),emulatorExe:this.emulator,log:path.join(this.projectDir,'appium.log'),consolePolicy:process.env.MOBILE_WINDOWLESS==='0'?'legacy':'hidden-v1',headless:process.env.MOBILE_HEADLESS==='1'};
     try{
-      const args=['-avd',this.avd,'-port',String(this.consolePort),'-accel','on','-gpu','auto','-no-snapshot','-no-audio','-no-boot-anim','-no-metrics','-skin','1080x2340'];
+      const args=['-avd',this.avd,'-port',String(this.consolePort),'-accel','on','-gpu','auto','-no-snapshot','-no-audio','-no-boot-anim','-no-metrics','-skin',devices.profile(this.selection.device).width+'x'+devices.profile(this.selection.device).height];
       if(state.headless)args.push('-no-window');
       state.emulatorPid=await this.startProcess(this.emulator,args,'emulator');
       this.save(state);
@@ -391,6 +439,7 @@ class WindowsNative {
         stable=this.androidServicesReady(state)?stable+1:0;
         if(stable<2)await sleep(2000);
       }
+      this.verifyAndroidApi(state);
       this.adbRun(state.serial,['shell','input','keyevent','82']);
       for(const name of ['window_animation_scale','transition_animation_scale','animator_duration_scale'])this.adbRun(state.serial,['shell','settings','put','global',name,'0']);
       const preload=state.consolePolicy==='hidden-v1'?['--require',path.join(__dirname,'windowless-preload.js')]:[];
@@ -405,6 +454,7 @@ class WindowsNative {
         }
         await sleep(1000);
       }
+      this.saveSelection();
       console.log('Ready: Android emulator '+this.serial+' | Appium http://127.0.0.1:'+this.appiumPort);
     }catch(error){try{if(!await this.stopState(state))console.warn('Some owned processes could not be stopped; run down and inspect logs.');}catch(cleanupError){console.warn('Cleanup failed: '+(cleanupError as Error).message);}throw error;}
   }
@@ -412,7 +462,7 @@ class WindowsNative {
     const state=this.state();
     if(!state){console.log('Not running');return 1;}
     const ready=await this.ready(state);
-    console.log((ready?'Ready':'Not ready')+' — '+state.serial+' / Appium '+state.appiumPort);
+    console.log((ready?'Ready':'Not ready')+' — '+state.serial+' / Appium '+state.appiumPort+' / '+devices.selectionLabel(devices.selectionFromAvd(this.baseAvd,state.avd)!));
     return ready?0:1;
   }
   async logs(follow:boolean):Promise<number>{
@@ -444,22 +494,22 @@ class WindowsNative {
     const verify=()=>{
       const current=this.state();
       if(!current||current.appiumPid!==state.appiumPid||current.emulatorPid!==state.emulatorPid||
-        current.serial!==state.serial||current.appiumPort!==state.appiumPort||!this.booted(current)||
+        current.avd!==state.avd||current.serial!==state.serial||current.appiumPort!==state.appiumPort||!this.booted(current)||
         !this.processMatches(current.appiumPid,[current.appiumEntry,current.log])){
         throw new Error('Managed Android/Appium stack is not ready or changed. Start it, then reopen the inspector.');
       }
     };
     const aapt2=makeAdbCommand(path.join(this.sdk,'build-tools',TOOLS,'aapt2.exe'),[],this.env());
     const pathForTools=(relative:string)=>path.join(this.root,...relative.split('/'));
-    return runInspector({serial:state.serial,appiumUrl:'http://127.0.0.1:'+state.appiumPort,
+    return runInspector({serial:state.serial,deviceProfile:devices.profile(devices.selectionFromAvd(this.baseAvd,state.avd)!.device).label,appiumUrl:'http://127.0.0.1:'+state.appiumPort,
       adb:makeAdbCommand(this.adb,[],this.env()),verify,
       apkTools:{root:this.root,pathForTools,badging:async relative=>(await aapt2(['dump','badging',pathForTools(relative)],30000)).toString('utf8')}
     },!flags.has('--no-browser'));
   }
-  async execute(command:string,flags:Set<string>,forwarded:string[]):Promise<number>{
+  async execute(command:string,flags:Set<string>,forwarded:string[],request:DeviceRequest={}):Promise<number>{
     switch(command){
       case 'doctor': return await this.doctor()?0:1;
-      case 'up': await this.up(flags);return 0;
+      case 'up': await this.up(flags,request);return 0;
       case 'down': return this.down();
       case 'status':return this.status();
       case 'logs':return this.logs(!flags.has('--no-follow'));
@@ -467,7 +517,7 @@ class WindowsNative {
       case 'run':case 'open':{
         const {viewerEnabled,headless}=resolveWindowsMode(command,flags);
         if(process.env.MOBILE_HEADLESS===undefined)process.env.MOBILE_HEADLESS=headless?'1':'0';
-        await this.up(flags);
+        await this.up(flags,request);
         if(command==='open')console.log('Mobile Element Inspector: run npx cypress-mobile inspect in a second terminal after tests pause.');
         const config=forwarded.some(a=>a==='--config-file'||a.startsWith('--config-file='))?[]:['--config-file','cypress.mobile.config.cjs'];
         let status=1;

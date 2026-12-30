@@ -5,7 +5,7 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const vm=require('node:vm');
 const {parseHierarchy,parseBounds,xpathLiteral,pickNode,cypressSnippet}=require('../dist/inspector-selectors.js');
-const {makeCapture,makeAdbCommand,pngDimensions,InspectorServer}=require('../dist/inspector.js');
+const {readDeviceInfo,makeCapture,makeAdbCommand,pngDimensions,InspectorServer}=require('../dist/inspector.js');
 const {parseSelector}=require('../dist/protocol.js');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRysAAAAASUVORK5CYII=','base64');
 const xml=`<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
@@ -217,6 +217,7 @@ test('browser inspector selects by screenshot coordinates, generates code, and r
   const file={name:apk.filename,size:apk.bytes},requests=[];
   let rejectInstall=true;
   const sandbox={document,navigator:{clipboard:{writeText:async text=>clipboard.push(text)}},fetch:async(url,opts)=>{
+    if(url==='device')return {ok:true,json:async()=>({profile:'Google Pixel 9-like',android:'15',api:'35'})};
     if(url==='apk/status')return {ok:true,json:async()=>({enabled:true,app:null,maxBytes:536870912})};
     requests.push(url);
     assert.equal(opts.method,'POST');
@@ -240,6 +241,7 @@ test('browser inspector selects by screenshot coordinates, generates code, and r
   vm.runInNewContext(js,sandbox);
   await dom.get('refresh').events.click();
   assert.equal(dom.get('status').textContent,'Snapshot ready');
+  assert.equal(dom.get('device-info').textContent,'Google Pixel 9-like · Android 15 · API 35');
   // Android screen [100,500..980,600]: displayed at half scale.
   dom.get('canvas').events.click({clientX:120,clientY:315});
   assert.equal(dom.get('element-name').textContent,'android.widget.Button');
@@ -274,4 +276,15 @@ test('browser inspector selects by screenshot coordinates, generates code, and r
   await dom.get('copy-run-command').events.click();
   assert.equal(clipboard.at(-1),config.command);
   assert.deepEqual(requests,['capture','apk/load','apk/install','apk/install','capture','apk/generate']);
+});
+
+test('Inspector reads runtime Android release and SDK from the selected serial, and does not invent unavailable values',async()=>{
+  const commands=[];
+  const target={serial:'emulator-5556',deviceProfile:'Android Tablet',adb:async(args)=>{
+    commands.push(args);
+    return Buffer.from(args.at(-1)==='ro.build.version.release'?'15\r\n':'35\r\n');
+  }};
+  assert.deepEqual(await readDeviceInfo(target),{profile:'Android Tablet',android:'15',api:'35'});
+  assert.deepEqual(commands,[['-s','emulator-5556','shell','getprop','ro.build.version.release'],['-s','emulator-5556','shell','getprop','ro.build.version.sdk']]);
+  assert.deepEqual(await readDeviceInfo({...target,adb:async()=>{throw new Error('offline');}}),{profile:'Android Tablet',android:null,api:null});
 });

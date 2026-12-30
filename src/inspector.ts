@@ -11,7 +11,8 @@ const {Protocol}=require('./protocol.js') as {Protocol:new(url:string,timeout?:n
 const {isPng}=require('./viewer.js') as {isPng(buffer:unknown):buffer is Buffer};
 export type AdbCommand=(args:string[],timeout?:number)=>Promise<Buffer>;
 type CaptureResult={source:'appium'|'adb';width:number;height:number;png:string;nodes:InspectNode[];capturedAt:string};
-export type InspectorTarget={serial:string;appiumUrl:string;adb:AdbCommand;verify?:()=>void|Promise<void>;apkTools?:ApkTools};
+export type DeviceInfo={profile:string;android:string|null;api:string|null};
+export type InspectorTarget={serial:string;deviceProfile?:string;appiumUrl:string;adb:AdbCommand;verify?:()=>void|Promise<void>;apkTools?:ApkTools};
 type Target=InspectorTarget;
 type ApkOperations={
   status():LoadedApk|null;
@@ -28,6 +29,16 @@ function makeAdbCommand(file:string,prefix:string[],env:NodeJS.ProcessEnv=proces
       resolve(stdout);
     });
   });
+}
+async function readDeviceInfo(target:Target):Promise<DeviceInfo>{
+  // Read actual runtime properties rather than guessing from the selected profile.
+  const read=async(prop:string,pattern:RegExp):Promise<string|null>=>{
+    try{
+      const value=(await target.adb(['-s',target.serial,'shell','getprop',prop],5000)).toString('utf8').trim();
+      return pattern.test(value)?value:null;
+    } catch {return null;}
+  };
+  return {profile:target.deviceProfile??'Managed Android',android:await read('ro.build.version.release',/^[0-9][0-9A-Za-z._-]{0,20}$/),api:await read('ro.build.version.sdk',/^\d{1,3}$/)};
 }
 function pngDimensions(png:Buffer):{width:number;height:number}{
   if(!isPng(png)||png.toString('ascii',12,16)!=='IHDR')throw new Error('Android did not return a valid PNG screenshot');
@@ -89,7 +100,7 @@ class InspectorServer{
   private origin='';
   private busy=false;
   private readonly route='/'+randomUUID()+'/';
-  constructor(private readonly capture:()=>Promise<CaptureResult>,private readonly assets=path.join(__dirname,'..','templates','inspector'),private readonly apk?:ApkOperations){}
+  constructor(private readonly capture:()=>Promise<CaptureResult>,private readonly assets=path.join(__dirname,'..','templates','inspector'),private readonly apk?:ApkOperations,private readonly device?:DeviceInfo){}
   private async request(req:IncomingMessage,res:ServerResponse):Promise<void>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -101,6 +112,10 @@ class InspectorServer{
       send(403,{error:'Local inspector requests only'});return;
     }
     const pathname=new URL(req.url||'/',this.origin).pathname;
+    if(pathname===this.route+'device'){
+      if(req.method!=='GET'){send(405,{error:'Method not allowed'});return;}
+      send(200,this.device??{profile:'Managed Android',android:null,api:null});return;
+    }
     if(pathname===this.route+'apk/status'){
       if(req.method!=='GET'){send(405,{error:'Method not allowed'});return;}
       send(200,{enabled:!!this.apk,app:this.apk?.status()??null,maxBytes:MAX_APK_BYTES});return;
@@ -189,7 +204,9 @@ class InspectorServer{
 async function runInspector(target:Target,launchBrowser=true):Promise<number>{
   await target.verify?.();
   const manager=target.apkTools?new ApkManager(target.apkTools,{serial:target.serial,adb:target.adb,verify:target.verify,sessions:sessionReader(target)}):undefined;
-  const inspector=new InspectorServer(makeCapture(target),undefined,manager);
+  const device=await readDeviceInfo(target);
+  await target.verify?.();
+  const inspector=new InspectorServer(makeCapture(target),undefined,manager,device);
   const url=await inspector.url();
   console.log('Mobile Element Inspector: '+url);
   console.log('Navigate on the emulator, pause tests, then click Refresh. Close Cypress sessions before Install & Launch. Ctrl+C closes only the inspector.');
@@ -205,4 +222,4 @@ async function runInspector(target:Target,launchBrowser=true):Promise<number>{
   });
   return 0;
 }
-module.exports={makeAdbCommand,makeCapture,pngDimensions,InspectorServer,runInspector};
+module.exports={readDeviceInfo,makeAdbCommand,makeCapture,pngDimensions,InspectorServer,runInspector};

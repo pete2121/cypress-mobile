@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import type { DeviceRequest } from './devices';
 export type CommandName = 'init'|'up'|'down'|'run'|'open'|'doctor'|'logs'|'status'|'devices'|'inspect';
 const fs = require('node:fs') as typeof import('node:fs');
 const path = require('node:path') as typeof import('node:path');
@@ -12,6 +13,8 @@ const composeFile = path.join(setupDir, 'compose.yml');
 const project = process.env.MOBILE_COMPOSE_PROJECT || 'cypress-mobile-' + createHash('sha256').update(root).digest('hex').slice(0,10);
 const image = process.env.MOBILE_ANDROID_IMAGE || 'cypress-mobile/android:0.2.0';
 const { selectBackend } = require('./backend.js') as {selectBackend(): 'docker'|'windows'};
+
+const devices = require('./devices.js') as typeof import('./devices');
 
 function parsePort(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -108,7 +111,7 @@ const packageVersion: string = require('../package.json').version;
 const usage = `cypress-mobile ${packageVersion}
   init                              Scaffold backend/Docker and demo tests (never overwrites)
   doctor                            Detect backend and check virtualization prerequisites
-  up [--device samsung-s24] [--build] [--accept-android-licenses]   Auto-init, provision once and start Android
+  up [--device <id>] [--android 14|15] [--build] [--accept-android-licenses]   Auto-init, provision once and start Android
   run [--stop] [--accept-android-licenses] [-- <Cypress args>]
                                     Launch stack and run Cypress (automatic backend)
   open [--embedded] [-- <Cypress args>]  Launch Cypress GUI with live native emulator (Windows)
@@ -119,7 +122,9 @@ const usage = `cypress-mobile ${packageVersion}
   devices                           List available emulator profiles
 Environment: MOBILE_BACKEND=auto|docker|windows, MOBILE_APPIUM_PORT, MOBILE_EMULATOR_PORT, MOBILE_HOME, MOBILE_HEADLESS, MOBILE_VIEWER, MOBILE_WINDOWLESS.
 Linux Docker also supports MOBILE_ANDROID_IMAGE, MOBILE_VNC_PORT, MOBILE_COMPOSE_PROJECT.
-Default profile: samsung-s24 (Android 14 / API 34, AOSP-derived Google APIs image, not Samsung One UI).
+Device selection (--device / --android) also works with open and run on Windows.
+Default: samsung-s24 / Android 14 / API 34. Device profiles use Google APIs x86_64 images; not OEM firmware.
+Linux Docker currently supports samsung-s24 / Android 14 only.
 `;
 async function main(): Promise<number> {
   const [cmd = '--help', ...args] = process.argv.slice(2);
@@ -127,28 +132,46 @@ async function main(): Promise<number> {
   if (['--version','-v'].includes(cmd)) { console.log(packageVersion); return 0; }
   const split = args.indexOf('--');
   const own = split < 0 ? args : args.slice(0,split), forwarded = split < 0 ? [] : args.slice(split+1);
-  const flags = new Set(own);
+  const flags = new Set<string>();
+  const request:DeviceRequest={};
   const allowed: Record<string,string[]> = {
     init: [], doctor: [], devices: [], status: [], logs: ['--no-follow'], down: [], inspect:['--no-browser'],
-    up: ['--build','--accept-android-licenses','--device','samsung-s24'],
-    run: ['--build','--stop','--accept-android-licenses'],
-    open: ['--build','--stop','--accept-android-licenses','--embedded']
+    up: ['--build','--accept-android-licenses','--device','--android'],
+    run: ['--build','--stop','--accept-android-licenses','--device','--android'],
+    open: ['--build','--stop','--accept-android-licenses','--embedded','--device','--android']
   };
   if (!Object.hasOwn(allowed,cmd)) throw new Error('Unknown command: ' + cmd + '\n' + usage);
-  if (own.some(a => !allowed[cmd].includes(a)) || (forwarded.length && !['run','open'].includes(cmd))) throw new Error('Invalid arguments for ' + cmd + '\n' + usage);
-  if (cmd === 'up' && (flags.has('--device') || flags.has('samsung-s24'))) {
-    if (own.indexOf('--device') < 0 || own[own.indexOf('--device')+1] !== 'samsung-s24') throw new Error('Supported profile: --device samsung-s24');
+  for(let i=0;i<own.length;i++){
+    const flag=own[i];
+    if(!allowed[cmd].includes(flag)||flags.has(flag))throw new Error('Invalid arguments for '+cmd+'\n'+usage);
+    flags.add(flag);
+    if(flag==='--device'||flag==='--android'){
+      const value=own[++i];
+      if(!value||value.startsWith('--'))throw new Error('Invalid arguments: '+flag+' needs a value');
+      if(flag==='--device'){devices.profile(value);request.device=value;}
+      else request.android=devices.androidVersion(value);
+    }
   }
+  if(forwarded.length&&!['run','open'].includes(cmd))throw new Error('Invalid arguments for '+cmd+'\n'+usage);
+  if(request.device)devices.resolveDevice(request);
   if (cmd === 'init') { init(); return 0; }
-  if (cmd === 'devices') { console.log('samsung-s24  Android 14 / API 34  1080x2340  420 dpi  x86_64 (hardware profile only)'); return 0; }
+  if (cmd === 'devices') {
+    for(const p of devices.PROFILES)for(const android of p.versions)console.log(p.id+'  '+p.label+'  Android '+android+' / API '+devices.apiLevel(android)+'  '+p.width+'x'+p.height+'  '+p.density+' dpi');
+    console.log('Windows x64: all listed profiles. Linux Docker: samsung-s24 / Android 14 only.\nCustom hardware profiles, Google APIs x86_64; not physical devices or OEM firmware.');
+    return 0;
+  }
   const backend = selectBackend();
+  if(backend==='docker'&&['up','run','open'].includes(cmd)){
+    const selected=devices.resolveDevice(request);
+    if(selected.device!=='samsung-s24'||selected.android!==14)throw new Error('Linux Docker currently supports samsung-s24 / Android 14 only. Multi-device selection is available on managed Windows x64.');
+  }
   if (['up','run','open'].includes(cmd) && (!fs.existsSync(composeFile) || !fs.existsSync(path.join(root,'cypress.mobile.config.cjs')))) {
     console.log('Preparing mobile test project...');
     init();
   }
   if (backend === 'windows') {
-    const { WindowsNative } = require('./windows.js') as {WindowsNative: new (root:string,templates:string)=>{execute(cmd:string,flags:Set<string>,forwarded:string[]):Promise<number>}};
-    return new WindowsNative(root,templates).execute(cmd,flags,forwarded);
+    const { WindowsNative } = require('./windows.js') as {WindowsNative: new (root:string,templates:string)=>{execute(cmd:string,flags:Set<string>,forwarded:string[],request?:DeviceRequest):Promise<number>}};
+    return new WindowsNative(root,templates).execute(cmd,flags,forwarded,request);
   }
   if(flags.has('--embedded'))throw new Error('Embedded Cypress preview is currently Windows-only; use noVNC on Linux.');
   switch (cmd) {
@@ -170,7 +193,7 @@ async function main(): Promise<number> {
       };
       const aapt2=makeAdbCommand('docker',[...composePrefix,'exec','-T','android','/opt/android-sdk/build-tools/34.0.0/aapt2'],env());
       const pathForTools=(relative:string)=>'/work/'+relative;
-      return runInspector({serial,appiumUrl:'http://127.0.0.1:'+match[1],adb,verify,
+      return runInspector({serial,deviceProfile:devices.profile('samsung-s24').label,appiumUrl:'http://127.0.0.1:'+match[1],adb,verify,
         apkTools:{root,pathForTools,badging:async relative=>(await aapt2(['dump','badging',pathForTools(relative)],30000)).toString('utf8')}
       },!flags.has('--no-browser'));
     }

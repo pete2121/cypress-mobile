@@ -85,11 +85,12 @@ test('native up reuses healthy owned state and rejects changing ports',async t=>
   t.after(()=>fs.rm(root,{recursive:true,force:true}));
   await fs.writeFile(path.join(root,'cypress.mobile.config.cjs'),'module.exports = {};');
   const native=Object.assign(Object.create(WindowsNative.prototype),{
-    root,projectDir:path.join(root,'.cypress-mobile','native'),appiumPort:4723,consolePort:5554,
-    doctor:async()=>true,state:()=>({appiumPort:4723,consolePort:5554}),ready:async()=>true,
+    root,baseAvd:'project-owned',selectionFile:path.join(root,'.cypress-mobile','native','device.json'),projectDir:path.join(root,'.cypress-mobile','native'),appiumPort:4723,consolePort:5554,
+    doctor:async()=>true,state:()=>({avd:'project-owned',serial:'emulator-5554',appiumPort:4723,consolePort:5554}),ready:async()=>true,adbRun:()=>({status:0,stdout:'34\r\n'}),
     install:async()=>{throw new Error('must not reinstall ready stack');}
   });
   await native.up(new Set());
+  await assert.rejects(native.up(new Set(),{device:'pixel-9',android:15}),/Run cypress-mobile down before switching/);
   native.consolePort=5556;
   await assert.rejects(native.up(new Set()),/different ports/);
 });
@@ -111,10 +112,10 @@ test('Android readiness requires package manager after boot completes',()=>{
 test('Windows inspector attaches only to the project-owned running state and never calls up/down',async t=>{
   const mod=require('../dist/inspector.js'),saved={makeAdbCommand:mod.makeAdbCommand,runInspector:mod.runInspector};
   t.after(()=>Object.assign(mod,saved));
-  const owned={serial:'emulator-5556',appiumPort:4724,appiumPid:123,emulatorPid:456,appiumEntry:'C:\\tools\\appium.js',log:'C:\\project\\appium.log'};
+  const owned={avd:'project-owned-pixel-9-api35',serial:'emulator-5556',appiumPort:4724,appiumPid:123,emulatorPid:456,appiumEntry:'C:\\tools\\appium.js',log:'C:\\project\\appium.log'};
   let current=owned,captured,launched;
   const native=Object.assign(Object.create(WindowsNative.prototype),{
-    root:path.join(process.cwd(),'mock-project'),sdk:path.join(process.cwd(),'mock-sdk'),adb:'C:\\sdk\\adb.exe',state:()=>current,booted:()=>true,processMatches:()=>true,env:()=>({TEST:'1'}),
+    baseAvd:'project-owned',root:path.join(process.cwd(),'mock-project'),sdk:path.join(process.cwd(),'mock-sdk'),adb:'C:\\sdk\\adb.exe',state:()=>current,booted:()=>true,processMatches:()=>true,env:()=>({TEST:'1'}),
     up:()=>{throw new Error('Inspector must not start/restart the stack');},down:()=>{throw new Error('Inspector must not stop the stack');}
   });
   const aapt2=path.join(native.sdk,'build-tools','34.0.0','aapt2.exe');
@@ -123,7 +124,7 @@ test('Windows inspector attaches only to the project-owned running state and nev
   };
   mod.runInspector=async(target,launch)=>{captured=target;launched=launch;await target.verify();return 0;};
   assert.equal(await native.execute('inspect',new Set(['--no-browser']),[]),0);
-  assert.equal(captured.serial,'emulator-5556');assert.equal(captured.appiumUrl,'http://127.0.0.1:4724');assert.equal(launched,false);
+  assert.equal(captured.deviceProfile,'Google Pixel 9-like');assert.equal(captured.serial,'emulator-5556');assert.equal(captured.appiumUrl,'http://127.0.0.1:4724');assert.equal(launched,false);
   assert.equal(captured.apkTools.root,native.root);
   assert.equal(captured.apkTools.pathForTools('apps/fixture.apk'),path.join(native.root,'apps','fixture.apk'));
   assert.match(await captured.apkTools.badging('apps/fixture.apk'),/com.example.app/);

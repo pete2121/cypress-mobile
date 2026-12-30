@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-This reference covers the full v0.5.2 setup, managed backends, integration and lifecycle details.
+This reference covers the full v0.6.0 setup, managed backends, integration and lifecycle details.
 
 **Install → Spin up → Test native Android using Cypress.**
 
@@ -58,7 +58,7 @@ npx cypress-mobile down
 | WSL2 | `docker` if usable KVM | Experimental, depends on both WSL kernel and Docker engine | Official Cypress container |
 | macOS / ARM | Unsupported in this MVP | — | — |
 
-The Android app under test and the `cy.mobile` API are identical on both backends. Both use a real Android 14 Google APIs system image and an S24-like AVD (1080 x 2340, 420 dpi, 4 GB device RAM, 4 vCPUs). It is **not** Samsung One UI, Knox or a genuine physical Samsung phone.
+The Android app under test and the `cy.mobile` API are identical on both backends. Both default to a real Android 14 Google APIs system image and an S24-like AVD (1080 x 2340, 420 dpi, 4 GB device RAM, 4 vCPUs). Windows v0.6.0 additionally provides S25-like, Pixel 8-like, Pixel 9-like and tablet profiles; Android 15/API 35 is downloaded on demand. See the README for the supported matrix. Linux Docker remains on the default profile. The maintainer verified Pixel 9-like Android 15 boot, Inspector and both native login demo tests on Windows; tablet profiles are experimental after a reported UiAutomator2 instrumentation/session failure during screenshot capture. Other profile combinations and full cross-profile testing await real-host validation. It is **not** Samsung One UI, Knox or a genuine physical Samsung phone.
 
 ### Windows: managed native, no Docker
 
@@ -73,7 +73,7 @@ The CLI does not change Windows features, firmware or global PATH, and will not 
 
 The first setup downloads the official Android command-line tools (revision 15859902, pinned SHA-256), Microsoft JDK 17.0.21.1-1 (verified against its official SHA-256 file), SDK, emulator, Android API 34 x86_64 image and build-tools 34.0.0. It installs Appium 2.19.0, UiAutomator2 4.2.9 and Cypress 15.1.0 through npm. The original, local demo APK is compiled and debug-signed directly with Android tools; no Gradle or Android Studio needed.
 
-Toolchain cache: `%LOCALAPPDATA%\CypressMobile\0.2.0` (override with `MOBILE_HOME`). AVD, test APK, debug key, process state and logs live under the project's `.cypress-mobile/native/`. The toolchain cache is intentionally unchanged from v0.2.0. Standalone `up` and fresh `open` open the real, live native emulator window by default; `open --embedded` and `run` start it headless unless you explicitly set `MOBILE_HEADLESS=0`. A stack that is already running is reused; shut it down first to change window mode or apply the new subprocess policy. Appium binds to IPv4 loopback, not the LAN. The shared ADB server is not killed during cleanup. `down` only terminates processes identified as owned by that project's AVD and Appium command line; if ownership cannot be established, it reports a failure rather than killing an unrelated process.
+Toolchain cache: `%LOCALAPPDATA%\CypressMobile\0.2.0` (override with `MOBILE_HOME`). AVD, test APK, debug key, process state and logs live under the project's `.cypress-mobile/native/`. The toolchain cache is intentionally unchanged from v0.2.0. On Windows, `up`, `open` and `run` accept `--device <id> --android 14|15` before the Cypress argument separator. `device.json` in the project native directory records the last successfully started selection; state ownership is verified against the managed AVD names for this project. The default S24 retains its existing AVD name, and additional combinations have separate names/data directories. Use `down` before changing the profile or Android version; this preserves device data. The Inspector reads the actual release and SDK properties at startup. Standalone `up` and fresh `open` open the real, live native emulator window by default; `open --embedded` and `run` start it headless unless you explicitly set `MOBILE_HEADLESS=0`. A stack that is already running is reused; shut it down first to change window mode or apply the new subprocess policy. Appium binds to IPv4 loopback, not the LAN. The shared ADB server is not killed during cleanup. `down` only terminates processes identified as owned by that project's AVD and Appium command line; if ownership cannot be established, it reports a failure rather than killing an unrelated process.
 
 PowerShell example for headless CI (optional):
 
@@ -181,7 +181,7 @@ Cypress Node plugin (TypeScript -> JS)
 Appium 2.19.0 + UiAutomator2 4.2.9
      | ADB and UiAutomator2
      v
-Android 14 / API 34 actual emulator
+Android 14 / API 34 or Android 15 / API 35 (Windows) actual emulator
      | Windows AUT step preview / native window OR Linux noVNC viewer
 ```
 

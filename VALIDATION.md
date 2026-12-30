@@ -1,4 +1,19 @@
-# Validation record — v0.5.2
+# Validation record — v0.6.0
+
+## Changes in v0.6.0 — device profiles and Android versions
+
+- Native Windows support for Samsung S24-like (Android 14/API 34), Samsung S25-like (15/35), Pixel 8-like (14/34), Pixel 9-like (15/35), and Android Tablet (14/34 or 15/35).
+- Validated CLI options on up/open/run; safe default and last-successful selection; active-stack switch requires down. Existing default AVD name/data and v0.2 toolchain cache retained. Additional system images provisioned with license consent, separately from the shared tools.
+- Inspector displays selected profile and actual Android release/API read using targeted ADB; unknown properties are reported as unknown. No screenshot polling was added.
+- Linux Docker default remains unchanged; alternate profile requests fail explicitly before startup.
+- Automated tests cover the matrix, invalid options, independent AVD names, profile configuration, cache and consent, switch guard, persistence, runtime metadata and existing regressions.
+- The existing intermittent Android ANR issue was not addressed.
+
+### Maintainer Windows verification (v0.6.0)
+
+- The project maintainer reported successful Pixel 9-like / Android 15 use on Windows and supplied an Inspector screenshot showing the runtime Android 15 / API 35 properties, 1080 × 2424 display and native hierarchy. The CLI catalog screenshot shows all six supported combinations. The maintainer also supplied an original 278-frame animated GIF (22.22 seconds) showing both native demo tests passing on the Pixel 9-like Android 15 AVD: valid credentials produce the welcome screen, invalid credentials produce the expected error, and the final Cypress runner shows two green tests. This is maintainer-recorded evidence, not an independently repeated integration run.
+- Tablet testing exposed an error during failure screenshot capture: Appium could not proxy the screenshot request to UiAutomator2 because its instrumentation process was no longer running (the driver suggested a possible crash). The primary test failure and root cause have not been established. Both tablet configurations are documented as experimental; diagnosis is deferred to a later bug-fix release.
+- Full verification of all Android versions, other new profiles, cross-profile persistence and additional APK/application tests remains pending. These screenshots and reports are real-host evidence supplied by the maintainer, not a repeated integration run in this workspace.
 
 ## Real Windows baseline (v0.2.0 and v0.3.1)
 
@@ -44,7 +59,9 @@ The project user reported that the new workflow appeared to work and supplied re
 | Check | Result |
 |---|---|
 | Strict TypeScript compilation | PASS |
-| Local automated suite | 51 passed, 0 failed |
+| Local automated suite | 59 passed, 0 failed |
+| v0.6.0 Pixel 9-like boot / Android 15 / API 35 Inspector and both native demo tests | PASS (maintainer screenshot and original animated recording) |
+| v0.6.0 tablet testing | Known UiAutomator2 session issue; experimental, unresolved |
 | Default native Windows open / embedded opt-in / run headless | PASS (mock provider) |
 | v0.3 viewer, bridge, subprocess wrapper, and lifecycle regressions | PASS (automated) |
 | Native XML hierarchy, duplicate IDs, XPath escaping, password field handling | PASS |
