@@ -1,4 +1,4 @@
-# Cypress Mobile v0.6.0 — Γρήγορη εκκίνηση
+# Cypress Mobile v0.7.0 — Γρήγορη εκκίνηση
 
 Το CLI επιλέγει μόνο του backend:
 
@@ -31,6 +31,26 @@ npx cypress-mobile run
 ```
 
 Στα Windows το `open` ανοίγει πλέον τον πραγματικό, live Android Emulator σε ξεχωριστό παράθυρο. Πλοηγείσαι κανονικά με taps, swipes και πληκτρολόγηση. Το `open --embedded` ενεργοποιεί προαιρετικά το read-only preview μέσα στο Cypress. Το `run` εκτελεί headless (σε νέο stack). Στο Linux, μετά το επιτυχημένο boot, μπορείς να δεις τη συσκευή στο http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale .
+
+## Quick Boot και Device Health Checks (Windows)
+
+Για το Quick Boot (προαιρετικό στη v0.7.0), χρησιμοποίησε:
+
+```powershell
+npx cypress-mobile down
+npx cypress-mobile up --quick-boot --device pixel-9 --android 15
+npx cypress-mobile status
+npx cypress-mobile down
+npx cypress-mobile up --quick-boot --device pixel-9 --android 15
+npx cypress-mobile status
+npx cypress-mobile run
+```
+
+Κλείσε Cypress/Inspector πριν από το `down`. Μέτρησε τον χρόνο Android services ready που εμφανίζεται. Στην πρώτη εκκίνηση μπορεί να γίνει Cold Boot· η δεύτερη μπορεί να επαναφέρει συμβατό native snapshot του emulator. Αν ο Android emulator δεν γίνει έτοιμος, γίνεται μία προσπάθεια Cold Boot μετά από ασφαλές cleanup. Το `--cold-boot` ή η εκκίνηση χωρίς flag σε νέο stack απενεργοποιεί τα snapshots. Η απλή επαναχρησιμοποίηση ενεργού emulator δεν είναι Quick Boot. Ο χρόνος που αναφέρεται μετρά το Android readiness, δεν αποδεικνύει snapshot restoration.
+
+Το `status` ελέγχει ADB, Android boot, package manager, API level, screen και Appium server, χωρίς αλλαγή της συσκευής ή επέμβαση σε ενεργό test. Στη νέα εκκίνηση γίνεται προσπάθεια να μείνει η οθόνη ξύπνια όσο φορτίζει. Αν ένας ενεργός stack είναι προβληματικός, κλείσε τα tests και χρησιμοποίησε `down` πριν την επανεκκίνηση. Δεν αλλάξαμε ούτε το `cy.mobile.launchApp()` ούτε την υπάρχουσα reset συμπεριφορά των tests. Δεν υπάρχει custom snapshot cache ανά test/spec· το Quick Boot χρησιμοποιεί μόνο τον ενσωματωμένο μηχανισμό του emulator. Τα snapshots μπορούν να διατηρούν δεδομένα εφαρμογών: χρησιμοποίησε dedicated test device χωρίς ευαίσθητα δεδομένα.
+
+Στο Windows x64/WHPX PC του maintainer (16 GB RAM), με Pixel 9-like / Android 15, μετρήθηκαν 34,1 s Cold Boot, 32,7 s πρώτη Quick Boot εκκίνηση και 10,0 s δεύτερη Quick Boot εκκίνηση έως Android services ready (70,7% μικρότερος χρόνος έναντι Cold Boot). Οι οκτώ έλεγχοι έγιναν PASS στις Quick Boot εκκινήσεις και ο maintainer ανέφερε ότι πέρασαν τα tests. Πρόκειται για μία πραγματική ακολουθία μετρήσεων, όχι εγγυημένη επίδοση ή επιβεβαίωση snapshot restore. Το Quick Boot παραμένει opt-in στη v0.7.0 για ευρύτερο έλεγχο. Το Docker παραμένει αμετάβλητο.
 
 ## Mobile Element Inspector
 

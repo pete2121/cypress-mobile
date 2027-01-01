@@ -15,7 +15,7 @@ Created by **Petros Plakogiannis**.
 ![Windows](https://img.shields.io/badge/Windows-x64%20%2F%20WHPX-0078D4?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-64748B?style=flat-square)
 
-[Quick start](#quick-start) · [Device profiles](#device-profiles-windows-x64) · [Test your own APK](#test-your-own-apk) · [Element Inspector](#mobile-element-inspector) · [API](#mobile-api) · [CLI](#cli-reference)
+[Quick start](#quick-start) · [Quick Boot](#quick-boot-windows-x64) · [Device profiles](#device-profiles-windows-x64) · [Test your own APK](#test-your-own-apk) · [Element Inspector](#mobile-element-inspector) · [API](#mobile-api) · [CLI](#cli-reference)
 
 **Install. Spin up. Inspect. Test.**
 
@@ -35,7 +35,61 @@ npm install -D cypress-mobile
 
 > Cypress Mobile is an independent, experimental open-source bridge. It does not modify Cypress or pretend that native Android elements are browser DOM elements. Cypress executes and reports the tests; Appium drives the real Android UI.
 
-## New in v0.6.0 — Multi-Device Support
+## New in v0.7.0 — Emulator Lifecycle & Performance
+
+**Same tests. Faster startup. More visible device health.**
+
+Windows native now supports opt-in Android Emulator Quick Boot and detailed read-only health checks. Cold Boot remains the default in this release; enable Quick Boot explicitly. There is no custom per-test snapshot cache or test state restoration, and the existing `cy.mobile.launchApp()` / Appium reset behavior is unchanged.
+
+### Quick Boot (Windows x64)
+
+Close Cypress and the Inspector before stopping the managed stack. Run these commands on the same project and device profile:
+
+```powershell
+npx cypress-mobile down
+npx cypress-mobile up --device pixel-9 --android 15 --quick-boot
+npx cypress-mobile status
+npx cypress-mobile down
+npx cypress-mobile up --device pixel-9 --android 15 --quick-boot
+npx cypress-mobile status
+npx cypress-mobile run
+```
+
+The first Quick Boot-enabled launch may take a full boot if the Android Emulator has no usable native snapshot; shutdown may take longer while the emulator saves its state. Subsequent launches may be faster when a compatible snapshot is available. If Android cannot finish booting and become responsive, the manager attempts one Cold Boot after safely stopping the failed stack and checking the ports. Use `--quick-boot` with `up`, `open` or `run` (before the Cypress argument separator). To disable snapshot loading and saving explicitly:
+
+```powershell
+npx cypress-mobile down
+npx cypress-mobile up --cold-boot
+```
+
+An already-running healthy emulator is reused without a new boot. To measure a fresh startup or change boot mode, first use `down`. Output reports the **selected boot policy** and elapsed Android services readiness time, not proof that the emulator actually restored a snapshot. Compare repeated runs on the same host and device before making performance claims.
+
+Native Quick Boot necessarily uses the emulator's own AVD-local state files. It does **not** create an application-state cache between specs/tests, wipe user data, or override Appium capabilities. A snapshot can retain installed apps, local data and RAM, and Cold Boot also retains ordinary AVD disk data. Keep using `cy.mobile.launchApp()` as before; an isolated app state still depends on the configured Appium reset behavior and your app/test setup. Use dedicated non-sensitive test devices, and do not share or commit AVD snapshots.
+
+### Device health checks (Windows x64)
+
+```powershell
+npx cypress-mobile status
+npx cypress-mobile logs --no-follow
+```
+
+`status` now reports managed AVD ownership, ADB online state, Android boot, package-manager responsiveness, expected API level, screen state and managed Appium process/server readiness. Confirmed asleep or unrecognized screen state produces a warning; core failed checks return a nonzero exit code. The startup path requires consecutive Android service checks, enables stay-awake while charging, wakes the managed screen, and then starts Appium. Reusing an existing stack does not inject wake or unlock input. A still-running unhealthy stack is not silently restarted; close active tests and use `down` before restarting. No business-test retries, automatic ANR dismissals, or active UiAutomator2 session repair are introduced.
+
+### Measured startup on Windows
+
+On the maintainer's Windows x64/WHPX host (16 GB RAM), using the Pixel 9-like AVD with Android 15/API 35:
+
+| Startup policy | Android services ready |
+| --- | ---: |
+| Cold Boot | 34.1 s |
+| First Quick Boot-enabled launch | 32.7 s |
+| Second Quick Boot-enabled launch | 10.0 s |
+
+**70.7% less time to Android service readiness** in the second Quick Boot-enabled launch compared with the recorded Cold Boot (24.1 s saved). Both Quick Boot status checks reported all eight checks passing, and the maintainer reported that the tests passed after Quick Boot.
+
+This is one real-host sequence, not a statistically controlled benchmark or a guarantee of snapshot restoration or end-to-end startup speed on every machine. The measurement excludes provisioning and Appium startup. Initial Cold Boot status checks reported Appium not ready, and one shutdown refused to terminate an unverified process; a subsequent shutdown and both Quick Boot launches succeeded. The cause of those initial warnings is not established. Quick Boot is opt-in while broader testing continues. Tablet stability and additional profiles remain to be verified; Linux Docker is unchanged.
+
+## v0.6.0 — Multi-Device Support
 
 Choose your Android virtual device and OS version without rebuilding your test project. Windows now offers **five device profiles and six device/Android combinations**, with Android 14 (API 34) and Android 15 (API 35), on-demand system image provisioning, separate persistent device data and runtime device metadata in the Inspector.
 
@@ -76,6 +130,7 @@ This example uses the included, locally built demo application and test-only cre
 | Feature | What you get |
 | --- | --- |
 | **Managed Android environment** | Automatic provisioning, cached toolchain, emulator startup and Appium lifecycle |
+| **Quick Boot & device health (Windows)** | Opt-in native Quick Boot with Cold Boot fallback; detailed read-only status checks |
 | **Multi-device support (Windows)** | Choose a phone or experimental tablet profile and a supported Android version; reuse the toolchain and separate device data |
 | **Live device interaction** | A real, interactive native emulator window on Windows; noVNC on Linux |
 | **Cypress integration** | Custom `cy.mobile` commands, native assertions, screenshots and normal Cypress test execution |
@@ -87,7 +142,7 @@ This example uses the included, locally built demo application and test-only cre
 
 ## Supported environments
 
-| Environment | Backend | Status in v0.6.0 |
+| Environment | Backend | Validation status |
 | --- | --- | --- |
 | Windows x64 | Native Android Emulator + WHPX | Primary development and user-tested platform |
 | Linux x86_64 | Docker Compose + KVM | Implemented; real KVM/emulator boot still requires validation |
@@ -356,7 +411,9 @@ Native locators are not CSS selectors. `cy.mobile.get()` returns a native select
 | `npx cypress-mobile inspect --no-browser` | Print the Inspector URL without opening a browser |
 | `npx cypress-mobile run` | Headless Cypress test execution |
 | `npx cypress-mobile run --stop` | Execute tests and stop the managed stack |
-| `npx cypress-mobile status` | Show environment status |
+| `npx cypress-mobile up --quick-boot` | Enable native Quick Boot on a fresh Windows stack |
+| `npx cypress-mobile up --cold-boot` | Disable snapshot loading/saving on a fresh Windows stack |
+| `npx cypress-mobile status` | Show environment status and detailed Windows device health checks |
 | `npx cypress-mobile logs --no-follow` | Print runtime logs |
 | `npx cypress-mobile down` | Stop the managed environment |
 
@@ -366,7 +423,7 @@ Pass Cypress arguments after `--`:
 npx cypress-mobile run -- --spec cypress/e2e/mobile/login.cy.js
 ```
 
-For manual configuration, advanced Appium capabilities, existing Cypress integrations, backend internals and environment variables, see the [Technical Reference](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/docs/REFERENCE.md).
+For manual configuration, advanced Appium capabilities, existing Cypress integrations, backend internals and environment variables, see the [Technical Reference](https://github.com/pete2121/cypress-mobile/blob/v0.7.0/docs/REFERENCE.md).
 
 ## Development
 
@@ -385,16 +442,17 @@ The repository includes GitHub Actions for automated Windows and Linux unit test
 
 | Validation | Evidence |
 | --- | --- |
-| TypeScript compilation and automated suite | 59/59 tests passed in the v0.6.0 build |
+| TypeScript compilation and automated suite | 69/69 tests passed in the v0.7.0 local build (including mocked lifecycle regressions) |
 | Package installation and config generation | Verified locally with mock device integration |
 | Windows native demo and Inspector | Confirmed in earlier user tests |
 | v0.5.0 APK installation and inspection | User-provided Windows screenshots show successful launch and element inspection |
 | Literal resource ID selector regression | User confirmed v0.5.2 Inspector-generated literal-ID XPath selectors and the application test on a Windows Android emulator; automated regressions pass |
 | New device profiles and Android 15 | Automated catalog, CLI, AVD isolation, image caching and Inspector metadata tests; Pixel 9-like Android 15 boot, Inspector and both native login demo tests confirmed by maintainer on Windows |
+| Windows Quick Boot and device health | Maintainer observed 34.1 s Cold Boot vs 10.0 s second Quick Boot-enabled launch to Android services ready; all eight Quick Boot status checks passed and tests passed after Quick Boot; additional profiles pending |
 | Android Tablet | Experimental; UiAutomator2 instrumentation no longer running during failure-screenshot capture in a maintainer test (root cause unresolved) |
 | Linux KVM smoke and independently repeated generated-spec integration test | Full end-to-end verification still pending |
 
-See [Validation record](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/VALIDATION.md) for the distinction between automated mocks, user-observed device results and checks still pending.
+See [Validation record](https://github.com/pete2121/cypress-mobile/blob/v0.7.0/VALIDATION.md) for the distinction between automated mocks, user-observed device results and checks still pending.
 
 ### Contributing
 
@@ -402,7 +460,7 @@ Issues, reproducible bug reports, documentation improvements and pull requests a
 
 ## Project status and limitations
 
-Cypress Mobile is currently **v0.6.0**, an early MVP, not a production-stability guarantee.
+Cypress Mobile **v0.7.0** is an early MVP, not a production-stability guarantee. Quick Boot is opt-in; the maintainer verified the Pixel 9-like Android 15 workflow on one Windows host, with broader validation pending.
 
 - Native Android automation on a managed x64 emulator; physical devices, OEM-specific firmware, device farms, parallel suites, iOS and macOS/ARM support are not part of this version. Windows Pixel 9-like / Android 15 boot, Inspector and both demo tests were maintainer-verified; S25-like, Pixel 8-like and full cross-profile/session validation remain pending.
 - Tablet profiles are experimental; a UiAutomator2 session loss was reported during tablet testing. Investigation is deferred to a later bug-fix release.
@@ -414,13 +472,13 @@ Cypress Mobile is currently **v0.6.0**, an early MVP, not a production-stability
 
 ## Documentation
 
-- [Technical Reference](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/docs/REFERENCE.md) — configuration, lifecycle, selectors and backend details.
-- [Greek Quick Start](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/QUICKSTART.el.md) — οδηγίες εγκατάστασης και χρήσης στα ελληνικά.
-- [Validation record](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/VALIDATION.md) — automated checks and real-device validation status.
+- [Technical Reference](https://github.com/pete2121/cypress-mobile/blob/v0.7.0/docs/REFERENCE.md) — configuration, lifecycle, selectors and backend details.
+- [Greek Quick Start](https://github.com/pete2121/cypress-mobile/blob/v0.7.0/QUICKSTART.el.md) — οδηγίες εγκατάστασης και χρήσης στα ελληνικά.
+- [Validation record](https://github.com/pete2121/cypress-mobile/blob/v0.7.0/VALIDATION.md) — automated checks and real-device validation status.
 
 ## License and acknowledgments
 
-[MIT License](https://github.com/pete2121/cypress-mobile/blob/v0.6.0/LICENSE) — applies to this project's own source code. Third-party components retain their respective licenses and terms.
+[MIT License](https://github.com/pete2121/cypress-mobile/blob/v0.7.0/LICENSE) — applies to this project's own source code. Third-party components retain their respective licenses and terms.
 
 Built around the excellent [Cypress](https://www.cypress.io/), [Appium](https://appium.io/), [Android Emulator](https://developer.android.com/studio/run/emulator), [UiAutomator2](https://github.com/appium/appium-uiautomator2-driver) and [Docker](https://www.docker.com/) ecosystems.
 

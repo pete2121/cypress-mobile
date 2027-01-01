@@ -53,3 +53,14 @@ test('CLI validates device arguments before provisioning and lists every support
     assert.ok(!fs.existsSync(path.join(dir,'.cypress-mobile')));
   }
 });
+
+test('CLI validates conflicting boot modes and unsupported Linux flags before provisioning',t=>{
+  const dir=fs.mkdtempSync(path.join(process.cwd(),'test-project-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  for(const cmd of ['up','run','open']){
+    assert.match(run(dir,cmd,'--quick-boot','--cold-boot').stderr,/not both/);
+    if(process.platform==='linux')assert.match(run(dir,cmd,'--quick-boot').stderr,/Windows-only/);
+  }
+  assert.match(run(dir,'--help').stdout,/--quick-boot/);
+  assert.ok(!fs.existsSync(path.join(dir,'.cypress-mobile')));
+});

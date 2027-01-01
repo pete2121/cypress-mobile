@@ -117,12 +117,13 @@ const usage = `cypress-mobile ${packageVersion}
   open [--embedded] [-- <Cypress args>]  Launch Cypress GUI with live native emulator (Windows)
   inspect [--no-browser]            Open Mobile Element Inspector for a running stack
   logs [--no-follow]                Follow Android/Appium logs
-  status                            Show Android stack status
+  status                            Show Android stack status (detailed read-only health checks on Windows)
   down                              Stop this project's Android stack
   devices                           List available emulator profiles
 Environment: MOBILE_BACKEND=auto|docker|windows, MOBILE_APPIUM_PORT, MOBILE_EMULATOR_PORT, MOBILE_HOME, MOBILE_HEADLESS, MOBILE_VIEWER, MOBILE_WINDOWLESS.
 Linux Docker also supports MOBILE_ANDROID_IMAGE, MOBILE_VNC_PORT, MOBILE_COMPOSE_PROJECT.
 Device selection (--device / --android) also works with open and run on Windows.
+Windows up/open/run: --quick-boot enables native Quick Boot with Cold Boot fallback; --cold-boot disables snapshots (default in v0.7.0).
 Default: samsung-s24 / Android 14 / API 34. Device profiles use Google APIs x86_64 images; not OEM firmware.
 Linux Docker currently supports samsung-s24 / Android 14 only.
 `;
@@ -136,9 +137,9 @@ async function main(): Promise<number> {
   const request:DeviceRequest={};
   const allowed: Record<string,string[]> = {
     init: [], doctor: [], devices: [], status: [], logs: ['--no-follow'], down: [], inspect:['--no-browser'],
-    up: ['--build','--accept-android-licenses','--device','--android'],
-    run: ['--build','--stop','--accept-android-licenses','--device','--android'],
-    open: ['--build','--stop','--accept-android-licenses','--embedded','--device','--android']
+    up: ['--build','--accept-android-licenses','--device','--android','--quick-boot','--cold-boot'],
+    run: ['--build','--stop','--accept-android-licenses','--device','--android','--quick-boot','--cold-boot'],
+    open: ['--build','--stop','--accept-android-licenses','--embedded','--device','--android','--quick-boot','--cold-boot']
   };
   if (!Object.hasOwn(allowed,cmd)) throw new Error('Unknown command: ' + cmd + '\n' + usage);
   for(let i=0;i<own.length;i++){
@@ -153,6 +154,7 @@ async function main(): Promise<number> {
     }
   }
   if(forwarded.length&&!['run','open'].includes(cmd))throw new Error('Invalid arguments for '+cmd+'\n'+usage);
+  if(flags.has('--quick-boot')&&flags.has('--cold-boot'))throw new Error('Choose either --quick-boot or --cold-boot, not both');
   if(request.device)devices.resolveDevice(request);
   if (cmd === 'init') { init(); return 0; }
   if (cmd === 'devices') {
@@ -161,6 +163,7 @@ async function main(): Promise<number> {
     return 0;
   }
   const backend = selectBackend();
+  if(backend==='docker'&&(flags.has('--quick-boot')||flags.has('--cold-boot')))throw new Error('Boot policy selection is currently Windows-only; Linux Docker always uses Cold Boot.');
   if(backend==='docker'&&['up','run','open'].includes(cmd)){
     const selected=devices.resolveDevice(request);
     if(selected.device!=='samsung-s24'||selected.android!==14)throw new Error('Linux Docker currently supports samsung-s24 / Android 14 only. Multi-device selection is available on managed Windows x64.');

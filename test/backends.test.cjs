@@ -90,7 +90,12 @@ test('native up reuses healthy owned state and rejects changing ports',async t=>
     install:async()=>{throw new Error('must not reinstall ready stack');}
   });
   await native.up(new Set());
+  await assert.rejects(native.up(new Set(['--quick-boot'])),/down before changing boot policy/);
+  await native.up(new Set(['--cold-boot']));
   await assert.rejects(native.up(new Set(),{device:'pixel-9',android:15}),/Run cypress-mobile down before switching/);
+  native.ready=async()=>false;native.alive=()=>true;
+  await assert.rejects(native.up(new Set()),/close any active tests/);
+  native.ready=async()=>true;
   native.consolePort=5556;
   await assert.rejects(native.up(new Set()),/different ports/);
 });

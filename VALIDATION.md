@@ -1,4 +1,26 @@
-# Validation record — v0.6.0
+# Validation record — v0.7.0
+
+## Changes in v0.7.0 — Emulator Lifecycle & Performance
+
+- Windows-only opt-in native Quick Boot; explicit/default Cold Boot retains the existing no-snapshot flags. One Cold Boot fallback after safe cleanup and port checks. No custom snapshot cache or test state restoration. AVDs, toolchain cache and Appium reset configuration are preserved.
+- Boot policy and elapsed Android services-ready timing recorded in backwards-compatible process state, with no claim that a native snapshot was actually loaded. Quick Boot shutdown allows additional time for emulator exit.
+- Detailed, read-only status checks and targeted screen wake/stay-awake on new boot. Package-manager readiness required on reuse. A still-running unhealthy stack is reported without silently stopping existing tests.
+- Automated mock regressions cover policy flags, fallback bounds, unsafe cleanup refusal, occupied ports, read-only health checks, unknown/asleep screen, startup readiness timing, ownership, active unhealthy stack and Linux flag rejection.
+- Automated suite: 69/69 passed in the local build (mocked lifecycle coverage). Linux Docker unchanged.
+
+### Maintainer Windows verification (v0.7.0)
+
+On January 1, 2027 the maintainer supplied PowerShell screenshots from a Windows x64 PC with WHPX and 16 GB RAM, running Pixel 9-like / Android 15 / API 35. The reported Android services-ready timings were:
+
+| Boot policy | Readiness time |
+| --- | ---: |
+| Cold Boot | 34.1 s |
+| First Quick Boot-enabled launch | 32.7 s |
+| Second Quick Boot-enabled launch | 10.0 s |
+
+The last observation was 24.1 s (70.7%) shorter than the Cold Boot observation. Both Quick Boot status checks had all eight checks passing, including screen awake, managed Appium process and server ready. The maintainer subsequently reported that the tests passed after Quick Boot. These are maintainer-observed results, not an independently repeated integration run. The readiness timer does not include provisioning or Appium startup, and the selected policy alone does not establish that a native snapshot was restored. Sample size is one sequence; do not generalize the speedup.
+
+Early Cold Boot status checks reported Appium identity/server not ready. One shutdown refused to terminate a PID whose managed process identity could not be verified; a subsequent down and both Quick Boot launches completed. The underlying causes have not been established. Quick Boot remains opt-in in this release. Additional profile/host measurements, explicit fallback on a real device, longer screen-idle testing, active session failure diagnosis and the tablet issue remain pending.
 
 ## Changes in v0.6.0 — device profiles and Android versions
 

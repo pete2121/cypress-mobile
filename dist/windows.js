@@ -51,12 +51,35 @@ function verifyState(state, avd) {
         (state.emulatorPid === undefined || (Number.isInteger(state.emulatorPid) && state.emulatorPid > 0)) &&
         (state.appiumPid === undefined || (Number.isInteger(state.appiumPid) && state.appiumPid > 0)) &&
         (state.headless === undefined || typeof state.headless === 'boolean') &&
+        (state.bootMode === undefined || state.bootMode === 'cold' || state.bootMode === 'quick') &&
+        (state.bootMs === undefined || (Number.isFinite(state.bootMs) && state.bootMs >= 0)) &&
         ['appiumEntry', 'emulatorExe', 'log'].every(k => typeof state[k] === 'string' && state[k].length > 0);
 }
 function resolveWindowsMode(command, flags, env = process.env) {
     const viewerEnabled = command === 'open' && (flags.has('--embedded') || env.MOBILE_VIEWER === '1');
     const headless = env.MOBILE_HEADLESS === undefined ? (viewerEnabled || command === 'run') : env.MOBILE_HEADLESS === '1';
     return { viewerEnabled, headless };
+}
+function requestedBootMode(flags) {
+    if (flags.has('--quick-boot') && flags.has('--cold-boot'))
+        throw new Error('Choose either --quick-boot or --cold-boot, not both');
+    return flags.has('--quick-boot') ? 'quick' : flags.has('--cold-boot') ? 'cold' : undefined;
+}
+function bootFlags(mode) {
+    // Quick Boot uses only the emulator's own AVD-local snapshot lifecycle.
+    // Cold boot does not load OR save a snapshot; it never wipes userdata.
+    return mode === 'cold' ? ['-no-snapshot'] : [];
+}
+function screenState(result) {
+    if (result.status !== 0)
+        return 'unknown';
+    const wake = /^\s*mWakefulness=(\w+)/m.exec(result.stdout)?.[1];
+    if (wake === 'Awake')
+        return 'awake';
+    if (wake === 'Asleep' || wake === 'Dozing' || wake === 'Dreaming')
+        return 'asleep';
+    const display = /Display Power:\s*state=(\w+)/i.exec(result.stdout)?.[1]?.toUpperCase();
+    return display === 'ON' ? 'awake' : display === 'OFF' || display === 'DOZE' || display === 'DOZE_SUSPEND' ? 'asleep' : 'unknown';
 }
 class WindowsNative {
     root;
@@ -428,8 +451,18 @@ class WindowsNative {
         const owned = this.ownAvd(state);
         if (owned) {
             this.adbRun(state.serial, ['emu', 'kill']);
-            for (let i = 0; i < 20 && this.ownAvd(state); i++)
+            // Quick Boot may save several GB when exiting. Give the owned emulator
+            // extra time to exit gracefully rather than interrupt a snapshot write.
+            const deadline = Date.now() + (state.bootMode === 'quick' ? 90_000 : 10_000);
+            while (Date.now() < deadline) {
+                const stillOwned = this.ownAvd(state);
+                const stillExiting = state.bootMode === 'quick' && (this.alive(state.emulatorPid) || !await portAvailable(state.consolePort) || !await portAvailable(state.consolePort + 1));
+                if (!stillOwned && !stillExiting)
+                    break;
                 await sleep(500);
+            }
+            if (state.bootMode === 'quick' && (this.alive(state.emulatorPid) || this.ownAvd(state)))
+                console.warn('Quick Boot shutdown did not finish in time; snapshot save is not guaranteed.');
         }
         const emulator = this.terminate(state.emulatorPid, [state.emulatorExe, state.avd]);
         const okay = appium && emulator && !this.ownAvd(state);
@@ -483,7 +516,99 @@ class WindowsNative {
         }
     }
     async ready(state) {
-        return this.processMatches(state.appiumPid, [state.appiumEntry, state.log]) && this.booted(state) && await this.appiumReady(state);
+        return this.processMatches(state.appiumPid, [state.appiumEntry, state.log]) && this.androidServicesReady(state) && await this.appiumReady(state);
+    }
+    async healthChecks(state) {
+        const checks = [];
+        const check = (name, okay, detail) => { checks.push({ name, status: okay ? 'PASS' : 'FAIL', detail }); };
+        const owned = this.ownAvd(state);
+        check('Managed emulator', owned, owned ? state.avd : 'AVD ownership could not be verified; no further device commands sent');
+        if (owned) {
+            const adb = this.adbRun(state.serial, ['get-state']);
+            const online = adb.status === 0 && adb.stdout.trim() === 'device';
+            check('ADB device online', online, online ? state.serial : 'ADB transport is unavailable');
+            if (online) {
+                const boot = this.adbRun(state.serial, ['shell', 'getprop', 'sys.boot_completed']);
+                const booted = boot.status === 0 && boot.stdout.trim() === '1';
+                check('Android boot completed', booted, booted ? 'sys.boot_completed=1' : 'Android has not finished booting');
+                const pm = booted ? this.adbRun(state.serial, ['shell', 'pm', 'path', 'android']) : undefined;
+                const services = !!pm && pm.status === 0 && /^package:/m.test(pm.stdout);
+                check('Android package manager', services, services ? 'Responsive' : 'Android services not ready');
+                const api = this.adbRun(state.serial, ['shell', 'getprop', 'ro.build.version.sdk']);
+                const expected = String(devices.apiLevel(devices.selectionFromAvd(this.baseAvd, state.avd).android));
+                check('Android API level', api.status === 0 && api.stdout.trim() === expected, 'Expected ' + expected + '; reported ' + (api.status === 0 ? api.stdout.trim() || 'unknown' : 'unknown'));
+                const screen = screenState(this.adbRun(state.serial, ['shell', 'dumpsys', 'power']));
+                checks.push({ name: 'Device screen', status: screen === 'awake' ? 'PASS' : 'WARN', detail: screen === 'awake' ? 'Awake' : screen === 'asleep' ? 'Asleep or dozing; check the emulator screen' : 'Unable to determine screen state' });
+            }
+        }
+        const appiumOwned = this.processMatches(state.appiumPid, [state.appiumEntry, state.log]);
+        check('Managed Appium process', appiumOwned, appiumOwned ? 'Verified' : 'Appium process identity could not be verified');
+        const appium = appiumOwned && await this.appiumReady(state);
+        check('Appium server', appium, appium ? 'Ready at http://127.0.0.1:' + state.appiumPort : 'Not ready (server check only, not a UiAutomator2 session test)');
+        return checks;
+    }
+    prepareDisplay(state) {
+        // Only at new stack startup, never during an existing Cypress/Appium session.
+        if (!this.ownAvd(state))
+            throw new Error('Managed AVD ownership lost before screen setup');
+        const stayOn = this.adbRun(state.serial, ['shell', 'svc', 'power', 'stayon', 'true']);
+        if (stayOn.status !== 0)
+            console.warn('Could not enable stay-awake while charging on the emulator.');
+        this.adbRun(state.serial, ['shell', 'input', 'keyevent', '224']);
+        this.adbRun(state.serial, ['shell', 'input', 'keyevent', '82']);
+        const screen = screenState(this.adbRun(state.serial, ['shell', 'dumpsys', 'power']));
+        if (screen !== 'awake')
+            console.warn('Device screen state: ' + screen + '. If black, check the emulator display before running tests.');
+        for (const name of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'])
+            this.adbRun(state.serial, ['shell', 'settings', 'put', 'global', name, '0']);
+    }
+    async bootAndroid(state, mode) {
+        state.bootMode = mode;
+        delete state.bootMs;
+        const profile = devices.profile(this.selection.device);
+        const args = ['-avd', this.avd, '-port', String(this.consolePort), '-accel', 'on', '-gpu', 'auto', ...bootFlags(mode), '-no-audio', '-no-boot-anim', '-no-metrics', '-skin', profile.width + 'x' + profile.height];
+        if (state.headless)
+            args.push('-no-window');
+        console.log(mode === 'quick' ? 'Boot policy: Quick Boot (emulator may cold boot if no valid snapshot exists)' : 'Boot policy: Cold Boot (snapshots disabled)');
+        const started = Date.now();
+        state.emulatorPid = await this.startProcess(this.emulator, args, 'emulator');
+        this.save(state);
+        console.log('Waiting for Android boot and services (up to 8 minutes)...');
+        const deadline = Date.now() + 480_000;
+        let stable = 0;
+        while (stable < 2) {
+            if (Date.now() > deadline)
+                throw new Error('Android boot/services timed out; inspect ' + this.projectDir + ' logs');
+            stable = this.androidServicesReady(state) ? stable + 1 : 0;
+            if (stable < 2) {
+                if (Date.now() - started > 15_000 && !this.alive(state.emulatorPid) && !this.ownAvd(state))
+                    throw new Error('Emulator exited before Android was ready; inspect emulator logs');
+                await sleep(2000);
+            }
+        }
+        state.bootMs = Date.now() - started;
+        this.save(state);
+        console.log('Android services ready in ' + (state.bootMs / 1000).toFixed(1) + 's (selected policy: ' + mode + ')');
+    }
+    async bootWithFallback(state, mode) {
+        try {
+            await this.bootAndroid(state, mode);
+        }
+        catch (error) {
+            if (mode === 'cold')
+                throw error;
+            console.warn('Quick Boot attempt failed: ' + error.message + '. Attempting one Cold Boot fallback.');
+            if (!await this.stopState(state))
+                throw new Error('Quick Boot failed and the owned stack could not be stopped safely; inspect logs');
+            delete state.emulatorPid;
+            await this.assertStartupPorts(state.appiumPort, state.consolePort);
+            await this.bootAndroid(state, 'cold');
+        }
+    }
+    async assertStartupPorts(appium, consolePort) {
+        for (const port of [appium, consolePort, consolePort + 1])
+            if (!await portAvailable(port))
+                throw new Error('Port ' + port + ' is occupied; choose MOBILE_APPIUM_PORT or MOBILE_EMULATOR_PORT or stop the conflicting stack explicitly');
     }
     verifyAndroidApi(state) {
         const result = this.adbRun(state.serial, ['shell', 'getprop', 'ro.build.version.sdk']);
@@ -498,6 +623,7 @@ class WindowsNative {
         if (!fs.existsSync(path.join(this.root, 'cypress.mobile.config.cjs')))
             throw new Error('Run cypress-mobile init first');
         const previous = this.state();
+        const bootRequest = requestedBootMode(flags);
         const active = previous ? devices.selectionFromAvd(this.baseAvd, previous.avd) : undefined;
         this.selection = devices.resolveDevice(request, active ?? this.lastSelection());
         this.avd = devices.avdName(this.baseAvd, this.selection);
@@ -513,15 +639,20 @@ class WindowsNative {
             if (previous.appiumPort !== this.appiumPort || previous.consolePort !== this.consolePort)
                 throw new Error('Existing state uses different ports; run down before changing ports');
             if (!flags.has('--build') && await this.ready(previous)) {
+                if (bootRequest && bootRequest !== (previous.bootMode ?? 'cold'))
+                    throw new Error('Existing stack uses ' + (previous.bootMode ?? 'cold') + ' boot policy. Run cypress-mobile down before changing boot policy.');
                 this.verifyAndroidApi(previous);
                 this.saveSelection();
                 console.log('Android is already ready at http://127.0.0.1:' + this.appiumPort);
+                console.log('Reusing the running emulator (no boot or snapshot restore). Use down before requesting a fresh boot.');
                 if (previous.consolePolicy !== 'hidden-v1')
                     console.log('This stack predates hidden Appium subprocesses; run down and open again to apply the new policy.');
                 if (previous.headless === undefined || previous.headless !== (process.env.MOBILE_HEADLESS === '1'))
                     console.log('Existing emulator window mode is unchanged. Run down and open again to apply the requested window mode.');
                 return;
             }
+            if (!flags.has('--build') && (this.alive(previous.emulatorPid) || this.alive(previous.appiumPid) || this.ownAvd(previous)))
+                throw new Error('Existing Android stack is not ready. Run cypress-mobile status and logs; close any active tests, then run down before restarting it.');
             if (!await this.stopState(previous))
                 throw new Error('Could not safely stop stale project processes; inspect logs');
         }
@@ -529,34 +660,14 @@ class WindowsNative {
         await this.ensureSystemImage(accept);
         if (!this.acceleration())
             throw new Error('Android hardware acceleration unavailable');
-        for (const port of [this.appiumPort, this.consolePort, this.consolePort + 1])
-            if (!await portAvailable(port))
-                throw new Error('Port ' + port + ' is occupied; choose MOBILE_APPIUM_PORT or MOBILE_EMULATOR_PORT');
+        await this.assertStartupPorts(this.appiumPort, this.consolePort);
         this.createAvd();
         this.buildDemo();
         const state = { version: 1, avd: this.avd, serial: this.serial, appiumPort: this.appiumPort, consolePort: this.consolePort, appiumEntry: this.bin('appium'), emulatorExe: this.emulator, log: path.join(this.projectDir, 'appium.log'), consolePolicy: process.env.MOBILE_WINDOWLESS === '0' ? 'legacy' : 'hidden-v1', headless: process.env.MOBILE_HEADLESS === '1' };
         try {
-            const args = ['-avd', this.avd, '-port', String(this.consolePort), '-accel', 'on', '-gpu', 'auto', '-no-snapshot', '-no-audio', '-no-boot-anim', '-no-metrics', '-skin', devices.profile(this.selection.device).width + 'x' + devices.profile(this.selection.device).height];
-            if (state.headless)
-                args.push('-no-window');
-            state.emulatorPid = await this.startProcess(this.emulator, args, 'emulator');
-            this.save(state);
-            console.log('Waiting for Android boot (up to 8 minutes)...');
-            const deadline = Date.now() + 480_000;
-            // A boot-completed property alone does not guarantee that Android's
-            // package manager or launcher is usable. Require consecutive checks.
-            let stable = 0;
-            while (stable < 2) {
-                if (Date.now() > deadline)
-                    throw new Error('Android boot/services timed out; inspect ' + this.projectDir + ' logs');
-                stable = this.androidServicesReady(state) ? stable + 1 : 0;
-                if (stable < 2)
-                    await sleep(2000);
-            }
+            await this.bootWithFallback(state, bootRequest ?? 'cold');
             this.verifyAndroidApi(state);
-            this.adbRun(state.serial, ['shell', 'input', 'keyevent', '82']);
-            for (const name of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'])
-                this.adbRun(state.serial, ['shell', 'settings', 'put', 'global', name, '0']);
+            this.prepareDisplay(state);
             const preload = state.consolePolicy === 'hidden-v1' ? ['--require', path.join(__dirname, 'windowless-preload.js')] : [];
             state.appiumPid = await this.startProcess(process.execPath, [...preload, state.appiumEntry, '--address', '127.0.0.1', '--port', String(this.appiumPort), '--base-path', '/', '--log', state.log], 'appium');
             this.save(state);
@@ -591,8 +702,13 @@ class WindowsNative {
             console.log('Not running');
             return 1;
         }
-        const ready = await this.ready(state);
+        const checks = await this.healthChecks(state);
+        const ready = checks.every(check => check.status !== 'FAIL');
         console.log((ready ? 'Ready' : 'Not ready') + ' — ' + state.serial + ' / Appium ' + state.appiumPort + ' / ' + devices.selectionLabel(devices.selectionFromAvd(this.baseAvd, state.avd)));
+        console.log('Boot policy: ' + (state.bootMode ?? 'cold') + (state.bootMs === undefined ? '' : ' | Last Android services ready: ' + (state.bootMs / 1000).toFixed(1) + 's'));
+        for (const check of checks)
+            console.log(check.status + ' ' + check.name + ' — ' + check.detail);
+        console.log('Read-only checks; Appium server readiness does not guarantee an active test session is healthy.');
         return ready ? 0 : 1;
     }
     async logs(follow) {
@@ -680,4 +796,4 @@ class WindowsNative {
         throw new Error('Unsupported Windows command ' + command);
     }
 }
-module.exports = { WindowsNative, resolveWindowsMode, mergeAvdProfile, parseChecksum, verifyState, portAvailable, getPort };
+module.exports = { WindowsNative, resolveWindowsMode, mergeAvdProfile, parseChecksum, verifyState, portAvailable, getPort, requestedBootMode, bootFlags, screenState };

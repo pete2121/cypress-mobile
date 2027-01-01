@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-This reference covers the full v0.6.0 setup, managed backends, integration and lifecycle details.
+This reference covers the full v0.7.0 setup, managed backends, integration and lifecycle details.
 
 **Install → Spin up → Test native Android using Cypress.**
 
@@ -288,6 +288,12 @@ Prefer stable accessibility IDs or resource IDs over XPath. Native selectors do 
 Add `registerMobileTasks` to the mobile config's `setupNodeEvents` and `installMobileCommands` to its support file. Keep normal web tests/config separate or deliberately combine them. The plugin registers `task`, `after:spec` and `after:run`; compose callbacks with other plugins when needed to avoid event handler conflicts.
 
 Use `run -- --spec cypress/e2e/mobile/login.cy.js` or `run -- --config-file other.config.cjs` to forward Cypress flags. For TypeScript projects, import the installer in a TypeScript support file or include `import 'cypress-mobile/support';` in a declaration file. Public declarations are included.
+
+## Emulator lifecycle (Windows)
+
+On a fresh managed stack, `--quick-boot` enables the native Android Emulator Quick Boot policy; `--cold-boot` (the default in v0.7.0) disables loading and saving snapshots. Neither option wipes AVD userdata. Both apply to up/open/run. They are mutually exclusive and Windows-only. No flag changes the boot policy of an existing healthy running stack: close test clients and run down before switching or benchmarking. A failed Quick Boot attempt is followed by at most one Cold Boot after ownership-aware cleanup and port availability checks. The launcher reports selected policy and elapsed Android service readiness; the emulator itself decides whether a usable native snapshot exists. A graceful stop may take longer to allow snapshot saving. No custom snapshot cache, snapshot deletion or test-specific restore is implemented.
+
+The read-only Windows status command checks ownership, ADB, boot, package manager, expected API, screen state, and Appium process/server readiness. A core failure exits nonzero; an asleep/unknown screen is a warning. A newly booted device is configured to stay awake while charging and woken before Appium starts. No new UI actions are injected during reuse; active test sessions are not repaired or restarted. Appium server status is not proof of UiAutomator2 session health. The existing Appium capabilities and per-test launch semantics are unchanged. Existing unmanaged processes are never terminated as part of recovery. The Linux backend is unchanged.
 
 ## CLI reference
 
